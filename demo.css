@@ -185,6 +185,227 @@
 .evidence-quote .evidence-caption {
   font-weight: 500;
 }
+.home-welcome,
+.result-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.home-welcome {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+a.evaluation-entry {
+  color: #234696;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.result-actions {
+  flex-shrink: 0;
+  gap: 12px;
+}
+.result-actions .text-button,
+.case-evidence-bar .text-button {
+  white-space: nowrap;
+  text-decoration: none;
+}
+.result-actions .text-button:hover,
+.case-evidence-bar .text-button:hover {
+  text-decoration: underline;
+}
+.result-actions .secondary {
+  font-size: 12px;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+.case-evidence-bar:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 6px 22px;
+  background: #eef3ff;
+  border-bottom: 1px solid #dfe7fa;
+  color: #213f7f;
+  font-size: 12px;
+}
+.evaluation-content {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 32px 36px 52px;
+}
+.evaluation-heading {
+  margin-bottom: 22px;
+}
+.evaluation-heading h1 {
+  font-size: 28px;
+  margin: 12px 0 0;
+}
+.evaluation-section {
+  margin-bottom: 22px;
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.evaluation-section h2 {
+  margin: 0 0 12px;
+  font-size: 21px;
+}
+.evaluation-section h3 {
+  margin: 20px 0 10px;
+  font-size: 15px;
+}
+.evaluation-context,
+.evaluation-note {
+  font-size: 13px;
+  color: #535f74;
+  line-height: 1.75;
+}
+.evaluation-note:last-child {
+  margin-bottom: 0;
+}
+.case-comparison,
+.case-sources,
+.case-analysis,
+.evaluation-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.case-result,
+.metric-card {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8f9fc;
+}
+.case-result.first {
+  background: #fdf4f3;
+  border-color: #f0dedc;
+}
+.case-result.replay,
+.metric-card.replay {
+  background: #f2f7ff;
+  border-color: #dbe5fa;
+}
+.case-result span,
+.case-result strong {
+  display: block;
+  line-height: 1.7;
+}
+.case-result span {
+  font-size: 12px;
+  color: #545f74;
+}
+.case-result strong {
+  margin-top: 3px;
+  font-size: 14px;
+  color: #263349;
+}
+.case-source {
+  display: block;
+  padding: 12px 14px;
+  border: 1px solid #dbe5fa;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #334660;
+}
+.case-source:hover {
+  background: #f4f7ff;
+}
+.case-source-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-bottom: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.case-source-label span {
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 400;
+}
+.case-source .icon {
+  width: 13px;
+  height: 13px;
+}
+.case-source q,
+.case-analysis p {
+  font-size: 13px;
+  line-height: 1.8;
+}
+.case-analysis p {
+  margin: 0;
+  color: #45536b;
+}
+.evaluation-metrics {
+  margin-bottom: 12px;
+}
+.metric-card h4 {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.metric-card dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.metric-card dt,
+.metric-card p {
+  margin: 0;
+  font-size: 12px;
+  color: #55637a;
+}
+.metric-card dd {
+  margin: 4px 0 0;
+  font-size: clamp(14px, 2.2vw, 21px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.evaluation-breakdown {
+  margin-bottom: 14px;
+  color: #334660;
+}
+.evaluation-breakdown summary {
+  cursor: pointer;
+  padding: 7px 0;
+}
+.evaluation-breakdown table th,
+.evaluation-breakdown table td {
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .evaluation-content {
+    padding: 22px 16px 28px;
+  }
+  .evaluation-section {
+    padding: 16px;
+  }
+  .evaluation-section h2 {
+    font-size: 18px;
+  }
+  .case-comparison,
+  .case-sources,
+  .case-analysis,
+  .evaluation-metrics {
+    grid-template-columns: 1fr;
+  }
+  .result-actions {
+    gap: 8px;
+  }
+  .result-actions .text-button .icon,
+  .result-actions .secondary span {
+    display: none;
+  }
+  .result-actions .secondary {
+    padding: 7px;
+  }
+}
 @media (max-width: 720px) {
   .home-content .welcome {
     padding: 20px;

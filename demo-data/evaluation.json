@@ -1,0 +1,45 @@
+{
+  "samples": [
+    {
+      "label": "样本 A · BS007",
+      "deferred": 6,
+      "first": { "tp": 6, "fp": 5, "fn": 2 },
+      "replay": { "tp": 6, "fp": 0, "fn": 2 }
+    },
+    {
+      "label": "样本 B",
+      "deferred": 8,
+      "first": { "tp": 7, "fp": 6, "fn": 2 },
+      "replay": { "tp": 7, "fp": 1, "fn": 2 }
+    },
+    {
+      "label": "样本 C",
+      "deferred": 10,
+      "first": { "tp": 4, "fp": 12, "fn": 4 },
+      "replay": { "tp": 4, "fp": 8, "fn": 4 }
+    }
+  ],
+  "caseStudy": {
+    "sampleId": "bs007",
+    "referenceIndex": 0,
+    "title": "包装要求被误报为重大风险",
+    "firstOutput": "包装要求不明确",
+    "rule": "BUY_PACKAGING_004",
+    "firstVersion": "df968c4a",
+    "cause": "首次审核已经读到防护要求和材料限制，但把技术协议未提供、包装规格未逐项列明，推成了整体包装要求不明确。问题出在风险判断对现有证据的使用。",
+    "fix": "先核对同一包装条款及相邻段落的防护措施、材料限制和附件未约定时适用的正文要求。正文只有附件引用，或规格仍依赖附件时，继续核实。",
+    "replayOutput": "取消这条「包装要求不明确」重大风险。",
+    "evidence": [
+      {
+        "layout": "L027",
+        "label": "防护和搬运要求",
+        "quote": "产品内外包装应具有防潮、防腐蚀、防震并适于长途运输和多次搬运要求"
+      },
+      {
+        "layout": "L028",
+        "label": "包装材料限制",
+        "quote": "严禁使用松木做包装材料"
+      }
+    ]
+  }
+}

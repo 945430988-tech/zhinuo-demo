@@ -2,7 +2,8 @@ import {
   escapeHtml as h, counts, highlight, uploadMessage, visibleFindings, findingLabel,
   readReviewed, readDecisions, reviewOutcomes, needsReviewNote, maxNoteLength, reviewError,
   nextUndecided, buildReviewSummary,
-} from './demo-model.js?v=3';
+  evaluationMetrics, resolveCaseEvidence,
+} from './demo-model.js?v=4';
 const $=s=>document.querySelector(s),app=$('#app');
 const icons={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',file:'M14 2H5v20h14V7z M14 2v6h5 M8 12h8 M8 16h6',arrow:'M5 12h14 M14 7l5 5-5 5',upload:'M12 16V3 M7 8l5-5 5 5 M4 15v5h16v-5',check:'M5 12l4 4L19 6',search:'M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',shield:'M12 2l8 4v6c0 6-8 10-8 10S4 18 4 12V6z M8 12l3 3 5-6',clock:'M12 8v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',info:'M12 11v6 M12 7h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',download:'M12 3v13 M7 11l5 5 5-5 M4 17v4h16v-4',chevron:'M9 5l7 7-7 7'};
 const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]||icons.file}"/></svg>`;
@@ -26,6 +27,7 @@ let data = null;
 let view = 'home';
 let selected = null;
 let activeEvidence = null;
+let caseEvidence = null;
 let relatedLayout = null;
 let filter = 'all';
 let query = '';
@@ -41,6 +43,18 @@ let timer;
 let loadId = 0;
 const sampleDrafts = new Map();
 const sessionDecisions = new Map();
+let evaluationRequest;
+
+function loadEvaluation() {
+  evaluationRequest ??= fetch('./demo-data/evaluation.json?v=4').then(response => {
+    if (!response.ok) throw new Error('评测摘要无法读取');
+    return response.json();
+  }).catch(error => {
+    evaluationRequest = undefined;
+    throw error;
+  });
+  return evaluationRequest;
+}
 
 function readStorage(key) {
   try {
@@ -75,7 +89,7 @@ function shell(content) {
     </aside>
     <div class="workspace">
       <header class="topbar">
-        <div class="breadcrumb">知诺 <span>/</span> ${view === 'results' ? '合同审阅' : '合同工作台'}</div>
+        <div class="breadcrumb">知诺 <span>/</span> ${view === 'results' ? '合同审阅' : view === 'evaluation' ? '评测与改进' : '合同工作台'}</div>
         <button class="mode-badge" data-action="about">脱敏演示 ${icon('info')}</button>
       </header>
       <main id="main" tabindex="-1">${content}</main>
@@ -89,17 +103,30 @@ function shell(content) {
     </dialog>`;
 }
 
-function sampleUrl(id) {
+function sampleUrl(id, layoutId) {
   const url = new URL(location.href);
   url.hash = '';
+  url.searchParams.delete('view');
+  url.searchParams.delete('evidence');
   if (id) url.searchParams.set('sample', id);
   else url.searchParams.delete('sample');
+  if (layoutId) url.searchParams.set('evidence', layoutId);
   return url.pathname + url.search;
 }
 
-function setSampleUrl(id) {
-  const url = sampleUrl(id);
-  if (url !== location.pathname + location.search) history.pushState(null, '', url);
+function evaluationUrl(section) {
+  const url = new URL(sampleUrl(null), location.href);
+  url.searchParams.set('view', 'evaluation');
+  if (section === 'case') url.hash = 'bs007-case';
+  return url.pathname + url.search + url.hash;
+}
+
+function setRoute(url) {
+  if (url !== location.pathname + location.search + location.hash) history.pushState(null, '', url);
+}
+
+function caseLink(text) {
+  return `<a class="text-button" href="${h(evaluationUrl('case'))}" data-evaluation="case">${text} ${icon('arrow')}</a>`;
 }
 
 function sampleCard(sample) {
@@ -120,14 +147,15 @@ function sampleCard(sample) {
 function home({ updateUrl = true, focus = false } = {}) {
   clearInterval(timer);
   loadId++;
-  if (updateUrl) setSampleUrl(null);
+  if (updateUrl) setRoute(sampleUrl(null));
   view = 'home';
   data = null;
   document.title = '知诺 · 合同审核工作台';
   shell(`<div class="home-content">
-    <section class="welcome">
-      <h1>智能合同审核工作台</h1>
-      <p class="subtitle">选择一份脱敏合同，查看买方风险、原文证据和处理建议。</p>
+    <section class="welcome home-welcome">
+      <div><h1>智能合同审核工作台</h1>
+        <p class="subtitle">选择一份脱敏合同，查看买方风险、原文证据和处理建议。</p></div>
+      <a class="secondary evaluation-entry" href="${h(evaluationUrl())}" data-evaluation="overview">评测与改进 ${icon('arrow')}</a>
     </section>
     <section id="samples" class="sample-panel" aria-labelledby="sample-heading">
       <div class="section-heading"><h2 id="sample-heading">演示合同</h2><span class="perspective-choice">买方视角（甲方）</span></div>
@@ -148,6 +176,108 @@ function home({ updateUrl = true, focus = false } = {}) {
   </div>`);
   bindUpload();
   if (focus) $('#main').focus();
+}
+
+const percent = value => `${(100 * value).toFixed(2)}%`;
+
+function metricComparison(samples) {
+  const phases = [['first', '首次盲测'], ['replay', '离线回放']];
+  return `<div class="evaluation-metrics">${phases.map(([phase, title]) => {
+    const { tp, fp, fn, precision, recall, f1 } = evaluationMetrics(samples, phase);
+    return `<div class="metric-card ${phase}">
+      <h4>${title}</h4>
+      <dl>
+        <div><dt>精确率</dt><dd>${percent(precision)}</dd></div>
+        <div><dt>召回率</dt><dd>${percent(recall)}</dd></div>
+        <div><dt>F1</dt><dd>${percent(f1)}</dd></div>
+      </dl>
+      <p>命中 ${tp} · 误报 ${fp} · 漏报 ${fn}</p>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function benchmarkRows(samples) {
+  return samples.map(item => `<tr>
+    <th scope="row">${h(item.label)}</th>
+    <td>${item.first.tp + item.first.fn} / ${item.deferred}</td>
+    <td>${percent(evaluationMetrics([item], 'first').f1)}</td>
+    <td>${percent(evaluationMetrics([item], 'replay').f1)}</td>
+  </tr>`).join('');
+}
+
+function evaluationContent({ samples, caseStudy }) {
+  const sample = samples[caseStudy.referenceIndex];
+  const scored = samples.reduce((total, item) => total + item.first.tp + item.first.fn, 0);
+  const deferred = samples.reduce((total, item) => total + item.deferred, 0);
+  return `<div class="evaluation-content">
+    <div class="evaluation-heading">
+      <button class="text-button" data-action="home">← 返回合同工作台</button>
+      <h1>评测与改进</h1>
+    </div>
+    <section class="evaluation-section" aria-labelledby="bs007-case">
+      <p class="evaluation-context">BS007 · 线路设备采购协议 · 买方视角 · <code>${h(caseStudy.rule)}</code></p>
+      <h2 id="bs007-case" tabindex="-1">${h(caseStudy.title)}</h2>
+      <div class="case-comparison">
+        <div class="case-result first"><span>修复前 · 首次盲测</span><strong>重大风险 · ${h(caseStudy.firstOutput)}</strong></div>
+        <div class="case-result replay"><span>修复后 · 离线回放</span><strong>${h(caseStudy.replayOutput)}</strong></div>
+      </div>
+      <h3>原文证据</h3>
+      <div class="case-sources">
+        ${caseStudy.evidence.map(item => `<a class="case-source" href="${h(sampleUrl(caseStudy.sampleId, item.layout))}"
+          data-open="${h(caseStudy.sampleId)}" data-case-layout="${h(item.layout)}">
+          <span class="case-source-label">${h(item.label)} <span>定位原文 ${icon('arrow')}</span></span>
+          <q>${h(item.quote)}</q>
+        </a>`).join('')}
+      </div>
+      <div class="case-analysis">
+        <div><h3>误报原因</h3><p>${h(caseStudy.cause)}</p></div>
+        <div><h3>通用修复</h3><p>${h(caseStudy.fix)}</p></div>
+      </div>
+      <h3>BS007 回归结果</h3>
+      <p class="evaluation-note">${sample.first.tp + sample.first.fn} 条参考风险纳入计分，${sample.deferred} 条暂缓。修复后的回放复用了首次模型响应，保留 ${sample.replay.tp} 条正确命中，仍有 ${sample.replay.fn} 条漏报。</p>
+      ${metricComparison([sample])}
+      <p class="evaluation-note">首次盲测版本 <code>${h(caseStudy.firstVersion)}</code>，离线回放使用后续修复逻辑与同一份冻结参考标注。</p>
+    </section>
+    <section class="evaluation-section" aria-labelledby="benchmark-title">
+      <h2 id="benchmark-title">脱敏评测集摘要</h2>
+      <p class="evaluation-context">${samples.length} 份买卖合同 · 买方视角 · ${scored} 条参考风险纳入计分 · ${deferred} 条暂缓计分</p>
+      ${metricComparison(samples)}
+      <details class="evaluation-breakdown">
+        <summary>查看各样本成绩</summary>
+        <div class="table-wrap"><table>
+          <thead><tr><th>脱敏样本</th><th>纳入 / 暂缓</th><th>首次盲测 F1</th><th>离线回放 F1</th></tr></thead>
+          <tbody>${benchmarkRows(samples)}</tbody>
+        </table></div>
+      </details>
+      <p class="evaluation-note">首次盲测保留每份合同在当时版本下的首次结果。离线回放复用这些首次响应验证修复。两组分别合计命中、误报和漏报后计算指标。</p>
+      <p class="evaluation-note">参考标注在首次运行前由用户确认冻结，属于候选参考。暂缓项排除在分母外，转人工复核的结果不算命中。此处展示历史成绩，最新版的泛化表现需要以新的盲测衡量。</p>
+    </section>
+  </div>`;
+}
+
+async function showEvaluation(section, updateUrl = true) {
+  clearInterval(timer);
+  const token = ++loadId;
+  if (updateUrl) setRoute(evaluationUrl(section));
+  view = 'evaluation';
+  data = null;
+  document.title = '评测与改进 · 知诺';
+  shell('<div class="evaluation-content"><p role="status">正在载入评测摘要…</p></div>');
+  try {
+    const report = await loadEvaluation();
+    if (token !== loadId) return;
+    shell(evaluationContent(report));
+    if (section === 'case') $('#bs007-case').focus();
+    else {
+      window.scrollTo(0, 0);
+      $('#main').focus({ preventScroll: true });
+    }
+  } catch {
+    if (token !== loadId) return;
+    shell(`<div class="evaluation-content"><h1>评测摘要暂时无法载入</h1>
+      <a class="secondary" href="${h(evaluationUrl(section))}" data-evaluation="${section}">重新载入</a>
+      <button class="text-button" data-action="home">返回合同工作台</button></div>`);
+  }
 }
 
 function bindUpload() {
@@ -175,16 +305,21 @@ function bindUpload() {
   };
 }
 
-async function loadSample(id, play, updateUrl = true) {
+async function loadSample(id, play, updateUrl = true, layoutId = null) {
   if (!catalog.some(sample => sample.id === id)) return;
   const token = ++loadId;
   const status = $('#sample-status');
   if (status) status.textContent = '正在载入演示合同…';
   let loaded;
+  let evidence;
   try {
-    const response = await fetch(`./demo-data/${id}.json`);
+    const [response, report] = await Promise.all([
+      fetch(`./demo-data/${id}.json`),
+      layoutId ? loadEvaluation().catch(() => null) : null,
+    ]);
     if (!response.ok) throw new Error('样本无法读取');
     loaded = await response.json();
+    evidence = report ? resolveCaseEvidence(report.caseStudy, loaded, layoutId) : null;
   } catch {
     if (token === loadId) {
       if (status) status.textContent = '载入失败。请检查网络，再点击样本重试。';
@@ -193,9 +328,10 @@ async function loadSample(id, play, updateUrl = true) {
     return;
   }
   if (token !== loadId) return;
-  if (updateUrl) setSampleUrl(id);
+  if (updateUrl) setRoute(sampleUrl(id, evidence?.layout));
 
   data = loaded;
+  caseEvidence = evidence;
   decisions = readDecisions(readStorage(storageKey)[id], data.findings);
   for (const [findingId, record] of sessionDecisions.get(id) ?? []) decisions.set(findingId, record);
   previouslyViewed = readReviewed(readStorage(legacyStorageKey)[id], data.findings);
@@ -205,12 +341,12 @@ async function loadSample(id, play, updateUrl = true) {
   query = '';
   outcomeFilter = 'all';
   relatedLayout = null;
-  mobilePane = 'findings';
+  mobilePane = caseEvidence ? 'document' : 'findings';
   pendingLayout = null;
   const first = data.findings.find(finding => !decisions.has(finding.id)) ?? data.findings[0];
-  selected = first?.id ?? null;
-  activeEvidence = first?.evidence.length ? 0 : null;
-  page = first?.evidence[0]?.page ?? 1;
+  selected = caseEvidence ? null : first?.id ?? null;
+  activeEvidence = !caseEvidence && first?.evidence.length ? 0 : null;
+  page = caseEvidence?.page ?? first?.evidence[0]?.page ?? 1;
   if (play) {
     view = 'progress';
     progress = 0;
@@ -222,6 +358,7 @@ async function loadSample(id, play, updateUrl = true) {
       else updateProgress();
     }, 850);
   } else showResults();
+  if (layoutId && !caseEvidence) toast('案例证据暂时无法定位，已打开合同。');
 }
 
 function renderProgress() {
@@ -271,7 +408,10 @@ function showResults() {
       <button class="icon-button back-link" data-action="home" aria-label="返回样本列表" title="返回样本列表">←</button>
       <div><h1>${h(data.name)}</h1><p>${data.pages} 页 · 买方视角 · 脱敏样本</p></div>
     </div>
-    <button class="secondary" data-action="export" aria-label="导出演示摘要" title="导出演示摘要">${icon('download')}<span>导出摘要</span></button>
+    <div class="result-actions">
+      ${data.id === 'bs007' ? caseLink('查看修复前后') : ''}
+      <button class="secondary" data-action="export" aria-label="导出演示摘要" title="导出演示摘要">${icon('download')}<span>导出摘要</span></button>
+    </div>
   </div>
   <div class="mobile-switch" role="group" aria-label="审阅面板">
     <button data-pane="findings" aria-controls="findings-pane">审核发现</button>
@@ -286,6 +426,9 @@ function showResults() {
           <label><select id="page-select" aria-label="选择合同页码">${Array.from({ length: data.pages }, (_, index) => `<option>${index + 1}</option>`).join('')}</select> / ${data.pages}</label>
           <button class="icon-button" data-action="next" aria-label="下一页">›</button>
         </div>
+      </div>
+      <div id="case-evidence-bar" class="case-evidence-bar"${caseEvidence ? '' : ' hidden'}>
+        <span>案例证据 · ${h(caseEvidence?.label)}</span>${caseLink('返回修复案例')}
       </div>
       <div class="document-scroll" id="document-scroll"></div>
       <div class="document-footer">${icon('link')} 点击段落旁数字查看关联发现</div>
@@ -327,7 +470,7 @@ function showResults() {
   };
   showPane(mobilePane, false);
   renderFindings();
-  renderDocument({ focusLayout: selectedFinding()?.evidence[activeEvidence]?.layout });
+  renderDocument({ focusLayout: caseEvidence?.layout ?? selectedFinding()?.evidence[activeEvidence]?.layout });
   $('#main').focus({ preventScroll: true });
 }
 
@@ -463,9 +606,10 @@ function renderDocument({ focusLayout, resetScroll = false } = {}) {
     <span>合同原文 / 脱敏副本</span><span>${String(page).padStart(2, '0')}</span></header>
     ${rows.map(layout => {
       const count = data.findings.filter(item => item.evidence.some(evidence => evidence.layout === layout.id)).length;
-      const active = finding?.evidence[activeEvidence]?.layout === layout.id;
+      const active = (caseEvidence?.layout ?? finding?.evidence[activeEvidence]?.layout) === layout.id;
       const quotes = finding?.evidence.filter(evidence => evidence.layout === layout.id && evidence.exact)
         .map(evidence => evidence.quote) ?? [];
+      if (caseEvidence?.layout === layout.id) quotes.push(caseEvidence.quote);
       const content = layout.text.trim().startsWith('|') ? renderTable(layout.text, quotes) :
         `<p class="${/^第.{1,5}条/.test(layout.text) ? 'clause-heading' : ''}">${highlight(layout.text, quotes)}</p>`;
       return `<div class="text-block ${active ? 'linked' : ''}" id="layout-${h(layout.id)}">
@@ -509,6 +653,7 @@ function selectFinding(id) {
 }
 
 function openFinding(id) {
+  clearCaseEvidence();
   selected = id;
   const evidence = selectedFinding().evidence;
   const relatedIndex = relatedLayout ? evidence.findIndex(item => item.layout === relatedLayout) : -1;
@@ -536,6 +681,7 @@ function openEvidence(index) {
 }
 
 function openRelated(layout) {
+  clearCaseEvidence();
   relatedLayout = layout;
   const related = filteredFindings();
   const current = related.find(finding => finding.id === selected) ?? related[0];
@@ -546,6 +692,13 @@ function openRelated(layout) {
   revealFinding();
   focusSelected();
   renderDocument();
+}
+
+function clearCaseEvidence() {
+  if (!caseEvidence) return;
+  caseEvidence = null;
+  $('#case-evidence-bar').hidden = true;
+  history.replaceState(null, '', sampleUrl(data.id));
 }
 
 function refreshFindings({ resetScroll = true } = {}) {
@@ -630,13 +783,14 @@ function exportSummary() {
 }
 
 app.addEventListener('click', event => {
-  const target = event.target.closest('button, a[data-open]');
+  const target = event.target.closest('button, a[data-open], a[data-evaluation]');
   if (!target) return;
   const action = target.dataset;
-  if (action.open) {
+  if (action.open || action.evaluation) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    return loadSample(action.open, false);
+    if (action.evaluation) return showEvaluation(action.evaluation);
+    return loadSample(action.open, false, true, action.caseLayout);
   }
   if (action.start) return loadSample(action.start, true);
   if (action.pane) {
@@ -712,9 +866,14 @@ app.addEventListener('submit', event => {
 });
 
 function renderFromUrl() {
-  const id = new URLSearchParams(location.search).get('sample');
+  const params = new URLSearchParams(location.search);
+  if (params.get('view') === 'evaluation') {
+    showEvaluation(location.hash === '#bs007-case' ? 'case' : 'overview', false);
+    return;
+  }
+  const id = params.get('sample');
   home({ updateUrl: false });
-  if (id && catalog.some(sample => sample.id === id)) loadSample(id, false, false);
+  if (id && catalog.some(sample => sample.id === id)) loadSample(id, false, false, params.get('evidence'));
 }
 
 document.addEventListener('dragover', event => event.preventDefault());

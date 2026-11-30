@@ -118,3 +118,25 @@ export function buildReviewSummary(sample, decisions, previouslyViewed) {
   }
   return lines.join('\n');
 }
+
+export function evaluationMetrics(samples, phase) {
+  const stats = { tp: 0, fp: 0, fn: 0 };
+  for (const sample of samples) {
+    for (const key of Object.keys(stats)) stats[key] += sample[phase][key];
+  }
+  const { tp, fp, fn } = stats;
+  return {
+    ...stats,
+    precision: tp / (tp + fp),
+    recall: tp / (tp + fn),
+    f1: 2 * tp / (2 * tp + fp + fn),
+  };
+}
+
+export function resolveCaseEvidence(study, sample, layoutId) {
+  if (sample.id !== study.sampleId) return null;
+  const item = study.evidence.find(evidence => evidence.layout === layoutId);
+  const layout = sample.layouts.find(row => row.id === layoutId);
+  if (!item?.quote || !layout?.text.includes(item.quote)) return null;
+  return { ...item, page: layout.page };
+}

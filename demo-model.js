@@ -20,13 +20,63 @@ export function uploadMessage(file){
   return '文件已在本地选择，未上传或解析。演示版不审核新文件，请选择下方已有样本体验。';
 }
 
-export function visibleFindings(findings, { filter, query, pendingOnly, reviewed, relatedLayout }) {
+export const reviewOutcomes = Object.freeze({
+  accepted: '接受风险',
+  revise: '要求修改',
+  evidence: '待补证',
+  inapplicable: '判定不适用',
+});
+
+export const maxNoteLength = 1000;
+
+export function needsReviewNote(outcome) {
+  return outcome === 'evidence' || outcome === 'inapplicable';
+}
+
+export function reviewError({ outcome, note }) {
+  if (!Object.hasOwn(reviewOutcomes, outcome)) return '请选择处理结论。';
+  if (typeof note !== 'string' || note.length > maxNoteLength) return `备注最多 ${maxNoteLength} 字。`;
+  if (needsReviewNote(outcome) && !note.trim()) return '请填写原因，便于后续核对。';
+  return '';
+}
+
+export function readDecisions(values, findings) {
+  const decisions = new Map();
+  if (!values || typeof values !== 'object' || Array.isArray(values)) return decisions;
+  for (const { id } of findings) {
+    const record = values[id];
+    if (Object.hasOwn(values, id) && record && !reviewError(record)) {
+      decisions.set(id, { outcome: record.outcome, note: record.note });
+    }
+  }
+  return decisions;
+}
+
+export function visibleFindings(findings, { filter, query, outcomeFilter, decisions, relatedLayout }) {
   if (relatedLayout) {
     return findings.filter(finding => finding.evidence.some(evidence => evidence.layout === relatedLayout));
   }
-  return findings.filter(finding =>
-    (!pendingOnly || !reviewed.has(finding.id)) && matches(finding, filter, query)
-  );
+  const keyword = query.trim().toLowerCase();
+  return findings.filter(finding => {
+    const decision = decisions.get(finding.id);
+    const outcome = decision?.outcome ?? 'undecided';
+    return (outcomeFilter === 'all' || outcomeFilter === outcome)
+      && matches(finding, filter)
+      && (matches(finding, 'all', query) || decision?.note.toLowerCase().includes(keyword));
+  });
+}
+
+export function nextUndecided(findings, id, decisions) {
+  const position = findings.findIndex(finding => finding.id === id);
+  const order = [...findings.slice(position + 1), ...findings.slice(0, position + 1)];
+  return order.find(finding => !decisions.has(finding.id));
+}
+
+export function decisionSummary(decision, wasViewed) {
+  if (!decision) return [`处理结论：待判定${wasViewed ? '（曾标为已审阅）' : ''}`];
+  const lines = [`处理结论：${reviewOutcomes[decision.outcome]}`];
+  if (decision.note) lines.push(`审阅备注：${decision.note}`);
+  return lines;
 }
 
 export function readReviewed(values, findings) {
@@ -43,4 +93,28 @@ export function evidenceSummary(finding) {
   }
   if (finding.rules.length) lines.push(`规则来源：${finding.rules.join('、')}`);
   return lines;
+}
+
+export function findingLabel(finding) {
+  if (finding.kind === 'review') return '待人工复核';
+  if (finding.kind === 'advice') return '建议与说明';
+  return finding.level;
+}
+
+export function buildReviewSummary(sample, decisions, previouslyViewed) {
+  const stats = counts(sample.findings);
+  const lines = [
+    `知诺 · ${sample.name} · 演示审阅摘要`,
+    sample.version,
+    '买方视角 · 脱敏样本 · 历史结果',
+    `重大风险 ${stats.major} 项 · 一般风险 ${stats.general} 项 · 待复核 ${stats.review} 项 · 建议 ${stats.advice} 项`,
+    `人工已判定 ${decisions.size} / ${stats.all} 项`,
+    '',
+  ];
+  for (const finding of sample.findings) {
+    lines.push(`${finding.id} [${findingLabel(finding)}] ${finding.title}`, finding.analysis, ...evidenceSummary(finding));
+    if (finding.suggestion) lines.push('处理建议：' + finding.suggestion);
+    lines.push(...decisionSummary(decisions.get(finding.id), previouslyViewed.has(finding.id)), '');
+  }
+  return lines.join('\n');
 }

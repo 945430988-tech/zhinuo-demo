@@ -1,8 +1,13 @@
-import {escapeHtml as h, counts, highlight, uploadMessage, visibleFindings, readReviewed, evidenceSummary} from './demo-model.js?v=2';
+import {
+  escapeHtml as h, counts, highlight, uploadMessage, visibleFindings, findingLabel,
+  readReviewed, readDecisions, reviewOutcomes, needsReviewNote, maxNoteLength, reviewError,
+  nextUndecided, buildReviewSummary,
+} from './demo-model.js?v=3';
 const $=s=>document.querySelector(s),app=$('#app');
 const icons={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',file:'M14 2H5v20h14V7z M14 2v6h5 M8 12h8 M8 16h6',arrow:'M5 12h14 M14 7l5 5-5 5',upload:'M12 16V3 M7 8l5-5 5 5 M4 15v5h16v-5',check:'M5 12l4 4L19 6',search:'M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',shield:'M12 2l8 4v6c0 6-8 10-8 10S4 18 4 12V6z M8 12l3 3 5-6',clock:'M12 8v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',info:'M12 11v6 M12 7h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',download:'M12 3v13 M7 11l5 5 5-5 M4 17v4h16v-4',chevron:'M9 5l7 7-7 7'};
 const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]||icons.file}"/></svg>`;
-const storageKey = 'zhinuo-demo.reviewed.v1';
+const legacyStorageKey = 'zhinuo-demo.reviewed.v1';
+const storageKey = 'zhinuo-demo.decisions.v1';
 const mobileScreen = matchMedia('(max-width: 720px)');
 const stages = [
   ['读取脱敏合同', '载入保存的原文与页码'],
@@ -24,21 +29,27 @@ let activeEvidence = null;
 let relatedLayout = null;
 let filter = 'all';
 let query = '';
-let pendingOnly = false;
-let reviewed = new Set();
+let outcomeFilter = 'all';
+let decisions = new Map();
+let previouslyViewed = new Set();
+let drafts = new Map();
 let page = 1;
 let mobilePane = 'findings';
 let pendingLayout = null;
 let progress = 0;
 let timer;
 let loadId = 0;
-let savedReviews = {};
+const sampleDrafts = new Map();
+const sessionDecisions = new Map();
 
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
-  if (saved && typeof saved === 'object' && !Array.isArray(saved)) savedReviews = saved;
-} catch {
-  // Private browsing and disabled storage still allow an in-page review.
+function readStorage(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || '{}');
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch {
+    // The current session can still run when local storage is unavailable.
+  }
+  return {};
 }
 
 function toast(message) {
@@ -72,7 +83,7 @@ function shell(content) {
     <dialog id="about-dialog">
       <div class="dialog-head"><h2>关于此演示</h2><button class="icon-button" data-action="close-dialog" aria-label="关闭">×</button></div>
       <p>审阅工作台使用两份脱敏合同和已有审核结果。流程播放用于展示审核步骤，原文按脱敏文本排版并保留页码。</p>
-      <p>「标记已审阅」记录你看过这条发现，进度按样本保存在当前浏览器。待复核是原审核结果中的判断状态。</p>
+      <p>处理结论和备注按样本保存在当前浏览器，导出摘要时一并记录。风险等级和原文证据来自历史结果。</p>
       ${data ? `<p class="version-note">结果来源 · ${h(data.version)}</p>` : ''}
       <button class="primary" data-action="close-dialog">我知道了</button>
     </dialog>`;
@@ -185,14 +196,18 @@ async function loadSample(id, play, updateUrl = true) {
   if (updateUrl) setSampleUrl(id);
 
   data = loaded;
-  reviewed = readReviewed(savedReviews[id], data.findings);
+  decisions = readDecisions(readStorage(storageKey)[id], data.findings);
+  for (const [findingId, record] of sessionDecisions.get(id) ?? []) decisions.set(findingId, record);
+  previouslyViewed = readReviewed(readStorage(legacyStorageKey)[id], data.findings);
+  if (!sampleDrafts.has(id)) sampleDrafts.set(id, new Map());
+  drafts = sampleDrafts.get(id);
   filter = 'all';
   query = '';
-  pendingOnly = false;
+  outcomeFilter = 'all';
   relatedLayout = null;
   mobilePane = 'findings';
   pendingLayout = null;
-  const first = data.findings.find(finding => finding.kind === 'risk' && finding.evidence.length) ?? data.findings[0];
+  const first = data.findings.find(finding => !decisions.has(finding.id)) ?? data.findings[0];
   selected = first?.id ?? null;
   activeEvidence = first?.evidence.length ? 0 : null;
   page = first?.evidence[0]?.page ?? 1;
@@ -240,12 +255,6 @@ function updateProgress() {
   }).join('');
 }
 
-function label(finding) {
-  if (finding.kind === 'review') return '待人工复核';
-  if (finding.kind === 'advice') return '建议与说明';
-  return finding.level;
-}
-
 function tone(finding) {
   if (finding.kind !== 'risk') return finding.kind;
   return finding.level === '重大风险' ? 'major' : 'general';
@@ -287,9 +296,14 @@ function showResults() {
         <button class="summary-cell ${key}" data-filter="${key}"><strong>${stats[key]}</strong><span><i class="severity-dot"></i>${title}</span></button>`).join('')}</div>
       <div id="findings-controls">
         <div class="filter-tabs" role="group" aria-label="筛选审核发现">${filters.map(([key, title, count]) => `<button data-filter="${key}">${title}<span>${count}</span></button>`).join('')}</div>
-        <label class="search-box">${icon('search')}<input id="risk-search" type="search" placeholder="搜索风险或规则编号" aria-label="搜索审核发现"></label>
+        <label class="search-box">${icon('search')}<input id="risk-search" type="search" placeholder="搜索风险、规则编号或备注" aria-label="搜索审核发现"></label>
         <div class="filter-status">
-          <label><input id="pending-only" type="checkbox"> 仅看未审阅</label>
+          <label>人工结论
+            <select id="outcome-filter" aria-label="按处理结论筛选">
+              <option value="all">全部结论</option><option value="undecided">待判定</option>
+              ${Object.entries(reviewOutcomes).map(([value, title]) => `<option value="${value}">${title}</option>`).join('')}
+            </select>
+          </label>
           <span id="visible-count" role="status"></span>
         </div>
       </div>
@@ -307,8 +321,8 @@ function showResults() {
     query = event.target.value;
     refreshFindings();
   };
-  $('#pending-only').onchange = event => {
-    pendingOnly = event.target.checked;
+  $('#outcome-filter').onchange = event => {
+    outcomeFilter = event.target.value;
     refreshFindings();
   };
   showPane(mobilePane, false);
@@ -339,7 +353,37 @@ function selectedFinding() {
 }
 
 function filteredFindings() {
-  return visibleFindings(data.findings, { filter, query, pendingOnly, reviewed, relatedLayout });
+  return visibleFindings(data.findings, { filter, query, outcomeFilter, decisions, relatedLayout });
+}
+
+function reviewState(id) {
+  if (drafts.has(id)) return '有未保存修改';
+  if (sessionDecisions.get(data.id)?.has(id)) return '本次访问暂存';
+  return decisions.has(id) ? '已保存' : '';
+}
+
+function reviewForm(id) {
+  const saved = decisions.get(id);
+  const draft = drafts.get(id);
+  const { outcome, note } = draft ?? saved ?? { outcome: '', note: '' };
+  return `<form class="review-form" data-review-id="${h(id)}" novalidate>
+    <div class="review-field"><label for="review-outcome">处理结论</label>
+      <select id="review-outcome" name="outcome" required>
+        <option value="">选择结论</option>
+        ${Object.entries(reviewOutcomes).map(([value, title]) => `<option value="${value}"${value === outcome ? ' selected' : ''}>${title}</option>`).join('')}
+      </select>
+    </div>
+    <div class="review-field"><label for="review-note">审阅备注</label>
+      <textarea id="review-note" name="note" rows="3" maxlength="${maxNoteLength}" placeholder="记录原因、修改要求或待补材料"
+        aria-describedby="review-note-hint"${needsReviewNote(outcome) ? ' required' : ''}>${h(note)}</textarea>
+    </div>
+    <p id="review-note-hint" class="review-hint">「待补证」和「判定不适用」需填写原因。</p>
+    <p class="review-error" role="alert" hidden></p>
+    <div class="review-actions">
+      <span class="review-state">${reviewState(id)}</span>
+      <button class="primary" type="submit">保存并下一条 ${icon('arrow')}</button>
+    </div>
+  </form>`;
 }
 
 function findingDetail(finding) {
@@ -361,28 +405,28 @@ function findingDetail(finding) {
     <details class="rule-disclosure"><summary>审查规则 <span>${finding.rules.length} 项来源</span></summary>
       <div class="rule-list">${finding.rules.map(rule => `<code>${h(rule)}</code>`).join('') || '<span>历史审核说明</span>'}</div>
     </details>
-    <button class="confirm-button" data-confirm="${h(finding.id)}" aria-pressed="${reviewed.has(finding.id)}">
-      ${icon('check')}${reviewed.has(finding.id) ? '撤销已审阅' : '标记已审阅'}
-    </button>
+    ${reviewForm(finding.id)}
   </div>`;
 }
 
 function renderFindings(visible = filteredFindings()) {
   $('#finding-list').innerHTML = visible.length ? visible.map(finding => {
     const expanded = finding.id === selected;
+    const decision = decisions.get(finding.id);
+    const outcome = decision ? reviewOutcomes[decision.outcome] : previouslyViewed.has(finding.id) ? '已查看 · 待判定' : '';
     return `<article class="finding-card ${tone(finding)} ${expanded ? 'selected' : ''}" id="finding-${h(finding.id)}">
       <button class="finding-title" data-select="${h(finding.id)}" aria-expanded="${expanded}">
-        <div><div class="finding-tags"><span class="severity-label ${tone(finding)}">${h(label(finding))}</span>
-          <span>${h(finding.category)}</span>${reviewed.has(finding.id) ? '<span class="confirmed">已审阅</span>' : ''}</div>
+        <div><div class="finding-tags"><span class="severity-label ${tone(finding)}">${h(findingLabel(finding))}</span>
+          <span>${h(finding.category)}</span>${outcome ? `<span class="outcome-tag">${h(outcome)}</span>` : ''}</div>
           <h3>${h(finding.title)}</h3></div>${icon('chevron')}
       </button>
       ${expanded ? findingDetail(finding) : ''}
     </article>`;
   }).join('') : `<div class="empty-state">
-    <h3>${pendingOnly && reviewed.size === data.findings.length ? '已审阅全部发现' : '没有匹配的审核发现'}</h3>
+    <h3>${outcomeFilter === 'undecided' && decisions.size === data.findings.length ? '全部发现已给出结论' : '没有匹配的审核发现'}</h3>
     <button class="secondary" data-action="clear-filters">查看全部</button>
   </div>`;
-  $('#confirmation-count').textContent = `已审阅 ${reviewed.size} / ${data.findings.length}`;
+  $('#confirmation-count').textContent = `已判定 ${decisions.size} / ${data.findings.length}`;
   $('#visible-count').textContent = `显示 ${visible.length} 项`;
   $('#findings-controls').hidden = Boolean(relatedLayout);
   $('#related-note').hidden = !relatedLayout;
@@ -461,6 +505,10 @@ function selectFinding(id) {
     document.getElementById('finding-' + id)?.querySelector('button').focus({ preventScroll: true });
     return;
   }
+  openFinding(id);
+}
+
+function openFinding(id) {
   selected = id;
   const evidence = selectedFinding().evidence;
   const relatedIndex = relatedLayout ? evidence.findIndex(item => item.layout === relatedLayout) : -1;
@@ -511,43 +559,74 @@ function refreshFindings({ resetScroll = true } = {}) {
   if (resetScroll) $('#finding-list').scrollTop = 0;
 }
 
-function toggleReviewed(id) {
-  if (reviewed.has(id)) reviewed.delete(id);
-  else reviewed.add(id);
-  savedReviews[data.id] = [...reviewed];
+function formRecord(form) {
+  return {
+    outcome: form.elements.namedItem('outcome').value,
+    note: form.elements.namedItem('note').value,
+  };
+}
+
+function persistDecision(id, record) {
+  decisions.set(id, record);
+  const pending = sessionDecisions.get(data.id) ?? new Map();
+  pending.set(id, record);
   try {
-    localStorage.setItem(storageKey, JSON.stringify(savedReviews));
+    const store = readStorage(storageKey);
+    const latest = readDecisions(store[data.id], data.findings);
+    for (const [findingId, value] of pending) latest.set(findingId, value);
+    store[data.id] = Object.fromEntries(latest);
+    localStorage.setItem(storageKey, JSON.stringify(store));
+    decisions = latest;
+    sessionDecisions.delete(data.id);
+    return true;
   } catch {
-    toast('当前浏览器无法保存进度，审阅状态仅保留在本次访问中');
+    sessionDecisions.set(data.id, pending);
+    return false;
   }
-  refreshFindings({ resetScroll: false });
-  const card = document.getElementById('finding-' + id);
-  const nextFocus = card?.querySelector('[data-confirm]') ?? $('#pending-only');
-  nextFocus.focus({ preventScroll: true });
+}
+
+function saveReview(form) {
+  const id = form.dataset.reviewId;
+  const record = formRecord(form);
+  record.note = record.note.trim();
+  const message = reviewError(record);
+  if (message) {
+    const error = form.querySelector('.review-error');
+    error.hidden = false;
+    error.textContent = message;
+    const field = Object.hasOwn(reviewOutcomes, record.outcome) ? 'note' : 'outcome';
+    form.elements.namedItem(field).setAttribute('aria-invalid', 'true');
+    form.elements.namedItem(field).focus();
+    return;
+  }
+  const before = filteredFindings();
+  const persisted = persistDecision(id, record);
+  drafts.delete(id);
+  // Keep the user's current scope, including an original-text reverse lookup.
+  const visible = new Set(filteredFindings().map(finding => finding.id));
+  const scope = before.filter(finding => finding.id === id || visible.has(finding.id));
+  const next = nextUndecided(scope, id, decisions);
+  if (next) openFinding(next.id);
+  else {
+    refreshFindings({ resetScroll: false });
+    if (selected) focusSelected();
+    else $('#outcome-filter').focus({ preventScroll: true });
+  }
+  if (!persisted) toast('浏览器存储不可用，结论暂存在当前页面，请导出留存。');
+  else toast(next ? '已保存，已打开下一条' : '已保存。当前列表没有待判定项。');
 }
 
 function exportSummary() {
-  const stats = counts(data.findings);
-  const lines = [
-    `知诺 · ${data.name} · 演示审阅摘要`,
-    data.version,
-    '买方视角 · 脱敏样本 · 历史结果',
-    `重大风险 ${stats.major} 项 · 一般风险 ${stats.general} 项 · 待复核 ${stats.review} 项 · 建议 ${stats.advice} 项`,
-    `当前浏览器已审阅 ${reviewed.size} / ${stats.all} 项`,
-    '',
-  ];
-  for (const finding of data.findings) {
-    lines.push(`${finding.id} [${label(finding)}] ${finding.title}`, finding.analysis, ...evidenceSummary(finding));
-    if (finding.suggestion) lines.push('处理建议：' + finding.suggestion);
-    lines.push(reviewed.has(finding.id) ? '进度：已审阅' : '进度：未审阅', '');
-  }
-  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' }));
+  const summary = buildReviewSummary(data, decisions, previouslyViewed);
+  const url = URL.createObjectURL(new Blob([summary], { type: 'text/plain;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `知诺-${data.name}-演示摘要.txt`;
+  link.download = `知诺-${data.name}-审阅摘要.txt`;
+  document.body.append(link);
   link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast('已导出演示摘要');
+  toast('已生成审阅摘要');
 }
 
 app.addEventListener('click', event => {
@@ -573,7 +652,6 @@ app.addEventListener('click', event => {
   if (action.select) return selectFinding(action.select);
   if (action.evidence !== undefined) return openEvidence(Number(action.evidence));
   if (action.layout) return openRelated(action.layout);
-  if (action.confirm) return toggleReviewed(action.confirm);
   switch (action.action) {
     case 'home': return home({ focus: true });
     case 'samples':
@@ -601,9 +679,9 @@ app.addEventListener('click', event => {
     case 'clear-filters':
       filter = 'all';
       query = '';
-      pendingOnly = false;
+      outcomeFilter = 'all';
       $('#risk-search').value = '';
-      $('#pending-only').checked = false;
+      $('#outcome-filter').value = 'all';
       refreshFindings();
       return $('#risk-search').focus();
     case 'browse':
@@ -611,6 +689,26 @@ app.addEventListener('click', event => {
       showPane('document');
       return renderDocument({ resetScroll: true });
   }
+});
+
+app.addEventListener('input', event => {
+  const form = event.target.closest('.review-form');
+  if (!form) return;
+  const record = formRecord(form);
+  const id = form.dataset.reviewId;
+  const saved = decisions.get(id);
+  if (record.outcome === (saved?.outcome ?? '') && record.note === (saved?.note ?? '')) drafts.delete(id);
+  else drafts.set(id, record);
+  form.elements.namedItem('note').required = needsReviewNote(record.outcome);
+  form.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute('aria-invalid'));
+  form.querySelector('.review-error').hidden = true;
+  form.querySelector('.review-state').textContent = reviewState(id);
+});
+
+app.addEventListener('submit', event => {
+  if (!event.target.matches('.review-form')) return;
+  event.preventDefault();
+  saveReview(event.target);
 });
 
 function renderFromUrl() {

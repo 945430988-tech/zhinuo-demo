@@ -19,3 +19,28 @@ export function uploadMessage(file){
   if(file.size>20*1024*1024)return '文件超过 20 MB，请选择较小的文件。';
   return '文件已在本地选择，未上传或解析。演示版不审核新文件，请选择下方已有样本体验。';
 }
+
+export function visibleFindings(findings, { filter, query, pendingOnly, reviewed, relatedLayout }) {
+  if (relatedLayout) {
+    return findings.filter(finding => finding.evidence.some(evidence => evidence.layout === relatedLayout));
+  }
+  return findings.filter(finding =>
+    (!pendingOnly || !reviewed.has(finding.id)) && matches(finding, filter, query)
+  );
+}
+
+export function readReviewed(values, findings) {
+  if (!Array.isArray(values)) return new Set();
+  const validIds = new Set(findings.map(finding => finding.id));
+  return new Set(values.filter(id => validIds.has(id)));
+}
+
+export function evidenceSummary(finding) {
+  const lines = finding.evidence.map(evidence => `第 ${evidence.page} 页：${evidence.quote || '参见关联原文块'}`);
+  if (finding.absence) {
+    const { basis, coverage, searched } = finding.absence;
+    lines.push(`缺失依据：${basis}`, `历史检索：${coverage}，${searched} 个原文块`);
+  }
+  if (finding.rules.length) lines.push(`规则来源：${finding.rules.join('、')}`);
+  return lines;
+}

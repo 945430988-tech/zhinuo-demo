@@ -1,61 +1,635 @@
-import {escapeHtml as h,counts,matches,highlight,uploadMessage} from './demo-model.js';
+import {escapeHtml as h, counts, highlight, uploadMessage, visibleFindings, readReviewed, evidenceSummary} from './demo-model.js?v=2';
 const $=s=>document.querySelector(s),app=$('#app');
 const icons={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',file:'M14 2H5v20h14V7z M14 2v6h5 M8 12h8 M8 16h6',arrow:'M5 12h14 M14 7l5 5-5 5',upload:'M12 16V3 M7 8l5-5 5 5 M4 15v5h16v-5',check:'M5 12l4 4L19 6',search:'M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',shield:'M12 2l8 4v6c0 6-8 10-8 10S4 18 4 12V6z M8 12l3 3 5-6',clock:'M12 8v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',info:'M12 11v6 M12 7h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',download:'M12 3v13 M7 11l5 5 5-5 M4 17v4h16v-4',chevron:'M9 5l7 7-7 7'};
 const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]||icons.file}"/></svg>`;
-let catalog=[],data=null,view='home',selected=null,filter='all',query='',page=1,progress=0,timer=null,loadId=0;
-const confirmed=new Set();
-function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,4500);}
-function shell(content){
-  app.className='app-'+view;
-  app.innerHTML=`<aside class="sidebar"><button class="brand" data-action="home" aria-label="知诺首页" title="知诺首页"><span class="brand-mark">知</span><span class="brand-name">知诺<small>合同审核</small></span></button><nav aria-label="主导航"><button class="nav-item active" data-action="home" aria-label="合同审核" title="合同审核">${icon('grid')}<span>合同审核</span></button><button class="nav-item" data-action="samples" aria-label="演示样本" title="演示样本">${icon('file')}<span>演示样本</span></button></nav><button class="nav-item rail-help" data-action="about" aria-label="查看演示说明" title="演示说明">${icon('info')}<span>演示说明</span></button><span class="avatar" title="演示访客">访</span></aside><div class="workspace"><header class="topbar"><div class="breadcrumb">合同工作台 ${view==='results'?'<span>/</span> 合同审阅':''}</div><div class="top-actions"><button class="mode-badge" data-action="about"><span class="status-dot"></span>脱敏演示 · 历史结果 ${icon('info')}</button></div></header><main id="main" tabindex="-1">${content}</main></div><dialog id="about-dialog"><div class="dialog-head"><h2>关于此演示</h2><button class="icon-button" data-action="close-dialog" aria-label="关闭">×</button></div><p>两份合同已替换主体、联系人、地址及账户等信息。审核发现来自保存的真实结果与离线回放，未重新调用模型。</p><p>进度为流程播放。选择的新文件不会上传、读取或生成审核结果。原文区为保留页码的脱敏文本排版，不是原始 PDF 影像。</p><p>缺失项展示历史检索依据；结论仍需法务复核。页面内的确认不改变历史数据。</p>${data?'<p class="version-note">结果版本：'+h(data.version)+'</p>':''}<button class="primary" data-action="close-dialog">我知道了</button></dialog>`;
-}
-function sampleCard(s){return `<article class="sample-card"><div class="sample-icon">${icon('file')}</div><div class="sample-info"><h3>${h(s.name)}</h3><p>${h(s.subtitle)}</p></div><div class="sample-meta"><span>${s.pages} 页 · 买方</span><span class="sample-status">${icon('check')}已有结果</span></div><div class="sample-risk"><strong>${s.counts.major+s.counts.general}</strong><span>项风险</span></div><div class="sample-actions"><button class="secondary small" data-start="${s.id}">体验审核</button><button class="text-button" data-open="${s.id}">查看结果 ${icon('arrow')}</button></div></article>`;}
-function home(){clearInterval(timer);loadId++;view='home';data=null;document.title='知诺 · 合同审核工作台';
-  shell(`<div class="home-content"><section class="welcome"><p class="eyebrow">YOUR CONTRACT WORKSPACE</p><h1>每一份合同，都看得更清楚。</h1><p class="subtitle">从原文到风险依据，在一个工作台完成审阅。</p></section><section class="upload-panel"><div class="section-heading"><h2>开始一份合同审查</h2><span class="perspective-choice">买方视角（甲方）</span></div><label class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择本地合同文件"><input type="file" id="file-input" accept=".pdf,.doc,.docx" hidden><span class="upload-icon">${icon('upload')}</span><strong>拖拽合同至此，或<span class="upload-link">选择文件</span></strong><span>支持 PDF、Word · 最大 20 MB</span><span class="privacy-note">演示版仅本地选择；请使用下方样本体验审核。</span></label><div id="upload-status" class="upload-status" aria-live="polite"></div></section><section id="samples" class="sample-panel"><div class="section-heading"><div><h2>演示合同</h2><p>已脱敏样本，包含原文与已有审核结果</p></div><span class="muted">${catalog.length} 份合同</span></div><div class="sample-list">${catalog.map(sampleCard).join('')}</div></section><div class="workflow-strip"><span>审阅流程</span><span>文档解析</span>${icon('chevron')}<span>字段与条款</span>${icon('chevron')}<span>风险审查</span>${icon('chevron')}<span>人工复核</span></div><footer class="page-footer">知诺 · 买卖合同审查<span>原文有依据，判断有边界。</span></footer></div>`);bindUpload();
+const storageKey = 'zhinuo-demo.reviewed.v1';
+const mobileScreen = matchMedia('(max-width: 720px)');
+const stages = [
+  ['读取脱敏合同', '载入保存的原文与页码'],
+  ['整理字段与条款', '展示字段抽取与 17 类条款分类流程'],
+  ['关联审查依据', '读取风险对应的原文证据'],
+  ['整理审核结果', '区分重大、一般、待复核与建议'],
+  ['打开审阅工作台', '查看风险并定位原文'],
+];
+const categories = [
+  ['major', '重大风险', '重大'], ['general', '一般风险', '一般'],
+  ['review', '待复核', '待复核'], ['advice', '建议', '建议'],
+];
+
+let catalog = [];
+let data = null;
+let view = 'home';
+let selected = null;
+let activeEvidence = null;
+let relatedLayout = null;
+let filter = 'all';
+let query = '';
+let pendingOnly = false;
+let reviewed = new Set();
+let page = 1;
+let mobilePane = 'findings';
+let pendingLayout = null;
+let progress = 0;
+let timer;
+let loadId = 0;
+let savedReviews = {};
+
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) savedReviews = saved;
+} catch {
+  // Private browsing and disabled storage still allow an in-page review.
 }
 
-function bindUpload(){const z=$('#dropzone'),input=$('#file-input');const handle=file=>{if(!file)return;$('#upload-status').innerHTML=`<strong>${h(file.name)}</strong><p>${h(uploadMessage(file))}</p><button class="text-button" id="clear-file">清除选择</button>`;$('#clear-file').onclick=()=>{input.value='';$('#upload-status').replaceChildren();};};
-  input.onchange=()=>handle(input.files[0]);z.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click();}};
-  z.ondragover=e=>{e.preventDefault();z.classList.add('dragging');};z.ondragleave=()=>z.classList.remove('dragging');z.ondrop=e=>{e.preventDefault();z.classList.remove('dragging');handle(e.dataTransfer.files[0]);};
+function toast(message) {
+  const status = $('#toast');
+  status.textContent = message;
+  status.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { status.hidden = true; }, 3600);
 }
-async function loadSample(id,play){const token=++loadId;clearInterval(timer);toast('正在载入本地演示样本…');
-  try{const response=await fetch(`./demo-data/${id}.json`);if(!response.ok)throw Error('样本无法读取');const loaded=await response.json();if(token!==loadId)return;
-    data=loaded;confirmed.clear();filter='all';query='';page=1;selected=(data.findings.find(f=>f.rules.includes('BUY_ACCEPTANCE_003'))||data.findings.find(f=>f.evidence.length)||data.findings[0])?.id;
-    $('#toast').hidden=true;if(play){view='progress';progress=0;renderProgress();timer=setInterval(()=>{progress++;if(progress>=5){clearInterval(timer);showResults();}else renderProgress();},850);}else showResults();
-  }catch(error){toast('样本载入失败，请刷新页面后重试。');}
-}
-const stages=[['读取脱敏合同','载入保存的原文与页码'],['整理字段与条款','展示字段抽取与17类条款分类流程'],['关联审查依据','载入各风险对应的原文证据'],['整理风险结果','区分重大、一般、待复核与说明'],['准备审核工作台','关联原文与历史结果']];
-function renderProgress(){shell(`<section class="progress-page panel"><span class="progress-emblem">${icon('shield')}</span><p class="eyebrow">演示流程播放 · 非实时审核</p><h1>正在展开这份合同的审核过程</h1><p class="subtitle">${h(data.name)} · ${data.pages} 页 · 买方视角</p><div class="progress-track"><progress max="5" value="${progress+1}" aria-label="演示流程进度"></progress><span>步骤 ${progress+1} / 5</span></div><ol class="stages">${stages.map(([title,desc],i)=>`<li class="${i<progress?'done':i===progress?'current':''}"><span class="stage-icon">${i<progress?icon('check'):i+1}</span><div><strong>${title}</strong><p>${desc}</p></div><small>${i<progress?'已展示':i===progress?'展示中':'待展示'}</small></li>`).join('')}</ol><p class="progress-disclaimer">仅播放流程并读取已有结果，不解析新文件、不调用模型。</p><button class="secondary" data-action="skip">直接查看已有结果 ${icon('arrow')}</button></section>`);}
-function label(f){return f.kind==='review'?'待人工复核':f.kind==='advice'?'建议与说明':f.level;}
-function tone(f){return f.kind==='review'?'review':f.kind==='advice'?'advice':f.level==='重大风险'?'major':'general';}
-function showResults(){clearInterval(timer);view='results';const f=data.findings.find(f=>f.id===selected);page=f?.evidence[0]?.page||1;document.title=data.name+' · 知诺';renderResults();}
-function renderResults(){const c=counts(data.findings);
-  shell(`<div class="result-heading"><div class="contract-heading"><button class="icon-button back-link" data-action="home" aria-label="返回合同审核" title="返回合同审核">←</button><div><h1>${h(data.name)}</h1><p>${data.pages} 页 <span>·</span> 买方视角 <span>·</span> 脱敏样本</p></div></div><button class="secondary" data-action="export">${icon('download')}<span>导出演示摘要</span></button></div><section class="review-workspace"><section class="document-pane" aria-label="合同原文"><div class="document-toolbar"><h2>合同原文</h2><span class="document-type">脱敏文本排版</span><div class="page-controls"><button class="icon-button" data-action="prev" aria-label="上一页">‹</button><label><select id="page-select" aria-label="选择合同页码">${Array.from({length:data.pages},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')} </select> / ${data.pages}</label><button class="icon-button" data-action="next" aria-label="下一页">›</button></div></div><div class="document-scroll" id="document-scroll"></div><div class="document-footer">${icon('link')} 点击标记段落查看关联风险 <span>保留原文页码 · 非 PDF 影像</span></div></section><section class="findings-pane" aria-label="审核发现"><div class="pane-heading"><h2>审核发现 <span class="count-bubble">${c.all}</span></h2><span id="confirmation-count">已确认 ${confirmed.size} 项</span></div><div class="summary-strip">${[['major','重大风险',c.major],['general','一般风险',c.general],['review','待复核',c.review],['advice','建议',c.advice]].map(([k,t,n])=>`<button class="summary-cell ${k}" data-filter="${k}"><strong>${n}</strong><span><i class="severity-dot"></i>${t}</span></button>`).join('')}</div><div class="filter-tabs" role="group" aria-label="筛选审核发现">${[['all','全部',c.all],['major','重大',c.major],['general','一般',c.general],['review','待复核',c.review],['advice','建议',c.advice]].map(([k,t,n])=>`<button data-filter="${k}" aria-pressed="${filter===k}">${t}<span>${n}</span></button>`).join('')}</div><label class="search-box">${icon('search')}<input id="risk-search" type="search" placeholder="搜索风险或规则编号" aria-label="搜索审核发现" value="${h(query)}"></label><div id="related-note" class="related-note" hidden></div><div class="finding-list" id="finding-list"></div><div class="findings-footer">待复核与完善建议不计入风险数</div></section></section>`);
-  $('#page-select').onchange=e=>{page=Number(e.target.value);renderDocument();};$('#risk-search').oninput=e=>{query=e.target.value;$('#related-note').hidden=true;refreshFilteredFindings();};renderFindings();renderDocument();
-  requestAnimationFrame(()=>revealFinding());
-}
-function revealFinding(){const card=document.getElementById('finding-'+selected),list=$('#finding-list');if(card&&list)list.scrollTop+=card.getBoundingClientRect().top-list.getBoundingClientRect().top;}
 
-function renderFindings(){const visible=data.findings.filter(f=>matches(f,filter,query));
-  $('#finding-list').innerHTML=visible.length?visible.map(f=>`<article class="finding-card ${tone(f)} ${f.id===selected?'selected':''}" id="finding-${f.id}"><button class="finding-title" data-select="${f.id}" aria-expanded="${selected===f.id}"><span class="finding-number">${f.id.slice(1)}</span><div><div class="finding-tags"><span class="severity-label ${tone(f)}">${h(label(f))}</span><span>${h(f.category)}</span>${confirmed.has(f.id)?'<span class="confirmed">已确认</span>':''}</div><h3>${h(f.title)}</h3>${f.id!==selected?`<p class="finding-preview">${h(f.analysis)}</p>`:''}</div>${icon('chevron')}</button>${f.id===selected?`<div class="finding-detail"><p>${h(f.analysis)}</p>${f.evidence.length?`<div class="detail-label">原文依据 <span>${f.evidence.length} 处</span></div>${f.evidence.map((e,i)=>`<button class="evidence-quote" data-evidence="${i}"><span>${icon('link')}第 ${e.page} 页 · 点击定位</span><q>${h(e.quote||'参见关联原文块')}</q></button>`).join('')}`:`<div class="missing-proof"><strong>${f.absence?'全文缺失依据':'暂无可定位的直接引文'}</strong><p>${h(f.absence?.basis||'该项来自历史审核说明，未提供直接引文；不能以此推定合同不存在约定。')}</p>${f.absence?`<small>覆盖状态：${h(f.absence.coverage)} · 检索 ${f.absence.searched} 个原文块<br>范围：本次样本保存的提交材料；未提供附件不推定已覆盖。</small>`:''}<button class="text-button" data-action="browse">浏览合同全文</button></div>`}${f.suggestion?`<div class="suggestion"><strong>处理建议</strong><p>${h(f.suggestion)}</p></div>`:''}<details class="rule-disclosure"><summary>审查规则 <span>${f.rules.length} 项来源</span></summary><div class="rule-list">${f.rules.map(r=>`<code>${h(r)}</code>`).join('')||'<span>历史审查说明</span>'}</div></details><button class="confirm-button" data-confirm="${f.id}">${icon('check')}${confirmed.has(f.id)?'撤销确认':'确认已审阅'}</button></div>`:''}</article>`).join(''):`<div class="empty-state">${icon('search')}<h3>没有匹配的审核发现</h3><p>换一个关键词，或清除筛选查看全部。</p><button class="secondary" data-action="clear-filters">清除筛选</button></div>`;
-  document.querySelectorAll('.filter-tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.filter===filter));
+function shell(content) {
+  app.className = 'app-' + view;
+  app.innerHTML = `
+    <aside class="sidebar">
+      <button class="brand" data-action="home" aria-label="知诺首页">
+        <span class="brand-mark">知</span><span class="brand-name">知诺<small>合同审核</small></span>
+      </button>
+      <nav aria-label="主导航">
+        <button class="nav-item active" data-action="home" aria-label="合同审核" title="合同审核">${icon('grid')}<span>合同审核</span></button>
+        <button class="nav-item" data-action="samples" aria-label="演示样本" title="演示样本">${icon('file')}<span>演示样本</span></button>
+      </nav>
+      <button class="nav-item rail-help" data-action="about" aria-label="查看演示说明" title="演示说明">${icon('info')}<span>演示说明</span></button>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="breadcrumb">知诺 <span>/</span> ${view === 'results' ? '合同审阅' : '合同工作台'}</div>
+        <button class="mode-badge" data-action="about">脱敏演示 ${icon('info')}</button>
+      </header>
+      <main id="main" tabindex="-1">${content}</main>
+    </div>
+    <dialog id="about-dialog">
+      <div class="dialog-head"><h2>关于此演示</h2><button class="icon-button" data-action="close-dialog" aria-label="关闭">×</button></div>
+      <p>审阅工作台使用两份脱敏合同和已有审核结果。流程播放用于展示审核步骤，原文按脱敏文本排版并保留页码。</p>
+      <p>「标记已审阅」记录你看过这条发现，进度按样本保存在当前浏览器。待复核是原审核结果中的判断状态。</p>
+      ${data ? `<p class="version-note">结果来源 · ${h(data.version)}</p>` : ''}
+      <button class="primary" data-action="close-dialog">我知道了</button>
+    </dialog>`;
 }
-function renderTable(text,quotes){const lines=text.split('\n').filter(l=>l.trim().startsWith('|'));return `<div class="table-wrap"><table>${lines.filter(l=>!/^\s*\|[\s:|-]+\|\s*$/.test(l)).map((line,i)=>`<tr>${line.trim().slice(1,-1).split('|').map(cell=>`<${i?'td':'th'}>${highlight(cell.trim(),quotes.flatMap(q=>q.includes(cell.trim())&&cell.trim().length>1?[cell.trim()]:[q]))}</${i?'td':'th'}>`).join('')}</tr>`).join('')}</table></div>`;}
-function renderDocument(focusLayout){const selectedFinding=data.findings.find(f=>f.id===selected),rows=data.layouts.filter(l=>l.page===page);
-  $('#page-select').value=page;document.querySelector('[data-action=prev]').disabled=page<=1;document.querySelector('[data-action=next]').disabled=page>=data.pages;
-  $('#document-scroll').innerHTML=`<div class="paper"><header class="paper-header"><span>合同原文 / 脱敏副本</span><span>${String(page).padStart(2,'0')}</span></header>${rows.map(l=>{const refs=data.findings.filter(f=>f.evidence.some(e=>e.layout===l.id)),quotes=selectedFinding?.evidence.filter(e=>e.layout===l.id&&e.exact).map(e=>e.quote)||[],active=selectedFinding?.evidence.some(e=>e.layout===l.id);return `<div class="text-block ${refs.length?'has-findings':''} ${active?'linked':''}" id="layout-${l.id}" ${refs.length?`role="button" tabindex="0" data-layout="${l.id}" aria-label="查看此处关联的${refs.length}项审核发现"`:''}>${refs.length?`<span class="block-indicator" title="${refs.length}项关联发现">${refs.length}</span>`:''}${l.text.trim().startsWith('|')?renderTable(l.text,quotes):`<p class="${/^第.{1,5}条/.test(l.text)?'clause-heading':''}">${highlight(l.text,quotes)}</p>`}</div>`;}).join('')}<footer class="paper-footer">${h(data.name)} · ${page} / ${data.pages}</footer></div>`;
-  if(focusLayout)requestAnimationFrame(()=>scrollToLayout(focusLayout));else $('#document-scroll').scrollTop=0;
+
+function sampleUrl(id) {
+  const url = new URL(location.href);
+  url.hash = '';
+  if (id) url.searchParams.set('sample', id);
+  else url.searchParams.delete('sample');
+  return url.pathname + url.search;
 }
-function scrollToLayout(id){const el=document.getElementById('layout-'+id),pane=$('#document-scroll');if(el&&pane)pane.scrollTo({top:pane.scrollTop+el.getBoundingClientRect().top-pane.getBoundingClientRect().top-80,behavior:'smooth'});}
-function selectFinding(id,focus=true){selected=id;const f=data.findings.find(f=>f.id===id);renderFindings();revealFinding();const e=f.evidence[0];if(e){page=e.page;renderDocument(focus?e.layout:undefined);}else renderDocument();}
-function refreshFilteredFindings(){const f=data.findings.find(f=>f.id===selected);if(f&&!matches(f,filter,query)){selected=null;const y=$('#document-scroll').scrollTop;renderDocument();$('#document-scroll').scrollTop=y;}renderFindings();}
-function chooseFilter(value){filter=value;query='';$('#risk-search').value='';$('#related-note').hidden=true;refreshFilteredFindings();}
-function exportSummary(){const text=[`知诺 · ${data.name} — 历史审核结果演示`,data.version,'买方视角；脱敏文本；不是本次新审核或法务签发。','本次演示确认仅保存在当前页面，不改变历史结果。','',...data.findings.flatMap(f=>[`${f.id} [${label(f)}] ${f.title}`,f.analysis,...f.evidence.map(e=>`第${e.page}页：${e.quote}`),f.suggestion?'建议：'+f.suggestion:'',confirmed.has(f.id)?'本次演示：已确认':'',''])].join('\n');const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='知诺-'+data.name+'-演示摘要.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('已导出脱敏演示摘要');}
-app.addEventListener('click',e=>{const b=e.target.closest('button');if(b){if(b.dataset.start)return loadSample(b.dataset.start,true);if(b.dataset.open)return loadSample(b.dataset.open,false);if(b.dataset.filter)return chooseFilter(b.dataset.filter);if(b.dataset.select){if(b.classList.contains('finding-title')&&selected===b.dataset.select){selected=null;const y=$('#document-scroll').scrollTop;renderFindings();renderDocument();$('#document-scroll').scrollTop=y;}else selectFinding(b.dataset.select);return;}if(b.dataset.evidence!==undefined){const f=data.findings.find(f=>f.id===selected),ev=f.evidence[Number(b.dataset.evidence)];page=ev.page;renderDocument(ev.layout);return;}if(b.dataset.confirm){const id=b.dataset.confirm;confirmed.has(id)?confirmed.delete(id):confirmed.add(id);renderFindings();$('#confirmation-count').textContent=`已确认 ${confirmed.size} 项`;return;}
-    switch(b.dataset.action){case'home':home();break;case'samples':home();$('#samples').scrollIntoView({behavior:'smooth'});break;case'about':$('#about-dialog').showModal();break;case'close-dialog':$('#about-dialog').close();break;case'skip':showResults();break;case'export':exportSummary();break;case'prev':if(page>1){page--;renderDocument();}break;case'next':if(page<data.pages){page++;renderDocument();}break;case'clear-filters':chooseFilter('all');break;case'browse':page=1;renderDocument();break;}return;}
-  const block=e.target.closest('[data-layout]');if(block){const related=data.findings.filter(f=>f.evidence.some(e=>e.layout===block.dataset.layout));filter='all';query='';$('#risk-search').value='';selected=related[0].id;const savedScroll=$('#document-scroll').scrollTop;renderFindings();renderDocument();$('#document-scroll').scrollTop=savedScroll;const note=$('#related-note');note.hidden=false;note.innerHTML=`此处关联 ${related.length} 项： ${related.map(f=>`<button data-select="${f.id}">${f.id}</button>`).join('')}`;revealFinding();}
+
+function setSampleUrl(id) {
+  const url = sampleUrl(id);
+  if (url !== location.pathname + location.search) history.pushState(null, '', url);
+}
+
+function sampleCard(sample) {
+  const riskCount = sample.counts.major + sample.counts.general;
+  return `<article class="sample-card">
+    <div class="sample-icon">${icon('file')}</div>
+    <div class="sample-info">
+      <h3>${h(sample.name)}</h3><p>${h(sample.subtitle)}</p>
+      <p class="sample-facts">${sample.pages} 页 · ${sample.counts.major} 项重大 · ${sample.counts.general} 项一般</p>
+    </div>
+    <div class="sample-actions">
+      <a class="primary small" href="${h(sampleUrl(sample.id))}" data-open="${h(sample.id)}">查看 ${riskCount} 项风险 ${icon('arrow')}</a>
+      <button class="text-button" data-start="${h(sample.id)}">播放审核流程</button>
+    </div>
+  </article>`;
+}
+
+function home({ updateUrl = true, focus = false } = {}) {
+  clearInterval(timer);
+  loadId++;
+  if (updateUrl) setSampleUrl(null);
+  view = 'home';
+  data = null;
+  document.title = '知诺 · 合同审核工作台';
+  shell(`<div class="home-content">
+    <section class="welcome">
+      <h1>智能合同审核工作台</h1>
+      <p class="subtitle">选择一份脱敏合同，查看买方风险、原文证据和处理建议。</p>
+    </section>
+    <section id="samples" class="sample-panel" aria-labelledby="sample-heading">
+      <div class="section-heading"><h2 id="sample-heading">演示合同</h2><span class="perspective-choice">买方视角（甲方）</span></div>
+      <div class="sample-list">${catalog.map(sampleCard).join('')}</div>
+      <p id="sample-status" class="sample-load-status" role="status"></p>
+    </section>
+    <details class="local-preview">
+      <summary>体验文件选择入口</summary>
+      <p>新合同仅可在本地选择。请使用上方样本体验完整审核流程。</p>
+      <label class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择本地合同文件">
+        <input type="file" id="file-input" accept=".pdf,.doc,.docx" hidden>
+        <span class="upload-icon">${icon('upload')}</span>
+        <strong>拖拽文件至此，或<span class="upload-link">选择文件</span></strong>
+        <span>PDF、Word · 最大 20 MB</span>
+      </label>
+      <div id="upload-status" class="upload-status" aria-live="polite"></div>
+    </details>
+  </div>`);
+  bindUpload();
+  if (focus) $('#main').focus();
+}
+
+function bindUpload() {
+  const zone = $('#dropzone');
+  const input = $('#file-input');
+  const status = $('#upload-status');
+  const handleFile = file => {
+    if (!file) return;
+    status.innerHTML = `<strong>${h(file.name)}</strong><p>${h(uploadMessage(file))}</p>
+      <button class="text-button" data-action="clear-file">清除选择</button>`;
+  };
+  input.onchange = () => handleFile(input.files[0]);
+  zone.onkeydown = event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    input.click();
+  };
+  zone.ondragover = event => { event.preventDefault(); zone.classList.add('dragging'); };
+  zone.ondragleave = () => zone.classList.remove('dragging');
+  zone.ondrop = event => {
+    event.preventDefault();
+    zone.classList.remove('dragging');
+    input.value = '';
+    handleFile(event.dataTransfer.files[0]);
+  };
+}
+
+async function loadSample(id, play, updateUrl = true) {
+  if (!catalog.some(sample => sample.id === id)) return;
+  const token = ++loadId;
+  const status = $('#sample-status');
+  if (status) status.textContent = '正在载入演示合同…';
+  let loaded;
+  try {
+    const response = await fetch(`./demo-data/${id}.json`);
+    if (!response.ok) throw new Error('样本无法读取');
+    loaded = await response.json();
+  } catch {
+    if (token === loadId) {
+      if (status) status.textContent = '载入失败。请检查网络，再点击样本重试。';
+      else toast('演示合同暂时无法载入');
+    }
+    return;
+  }
+  if (token !== loadId) return;
+  if (updateUrl) setSampleUrl(id);
+
+  data = loaded;
+  reviewed = readReviewed(savedReviews[id], data.findings);
+  filter = 'all';
+  query = '';
+  pendingOnly = false;
+  relatedLayout = null;
+  mobilePane = 'findings';
+  pendingLayout = null;
+  const first = data.findings.find(finding => finding.kind === 'risk' && finding.evidence.length) ?? data.findings[0];
+  selected = first?.id ?? null;
+  activeEvidence = first?.evidence.length ? 0 : null;
+  page = first?.evidence[0]?.page ?? 1;
+  if (play) {
+    view = 'progress';
+    progress = 0;
+    renderProgress();
+    $('#main').focus();
+    timer = setInterval(() => {
+      progress++;
+      if (progress === stages.length) showResults();
+      else updateProgress();
+    }, 850);
+  } else showResults();
+}
+
+function renderProgress() {
+  document.title = '审核流程演示 · 知诺';
+  shell(`<section class="progress-page panel">
+    <span class="progress-emblem">${icon('shield')}</span>
+    <h1>审核流程演示</h1>
+    <p class="subtitle">${h(data.name)} · ${data.pages} 页 · 买方视角</p>
+    <div class="progress-track">
+      <progress max="${stages.length}" value="1" aria-label="演示流程进度"></progress>
+      <span id="stage-count" role="status"></span>
+    </div>
+    <ol class="stages"></ol>
+    <p class="progress-disclaimer">播放审核步骤并读取已有结果。</p>
+    <button class="secondary" data-action="skip">直接查看结果 ${icon('arrow')}</button>
+  </section>`);
+  updateProgress();
+}
+
+function updateProgress() {
+  $('progress').value = progress + 1;
+  $('#stage-count').textContent = `步骤 ${progress + 1} / ${stages.length}`;
+  $('.stages').innerHTML = stages.map(([title, description], index) => {
+    const done = index < progress;
+    const current = index === progress;
+    return `<li class="${done ? 'done' : current ? 'current' : ''}"${current ? ' aria-current="step"' : ''}>
+      <span class="stage-icon">${done ? icon('check') : index + 1}</span>
+      <div><strong>${title}</strong><p>${description}</p></div>
+      <small>${done ? '已展示' : current ? '展示中' : '待展示'}</small>
+    </li>`;
+  }).join('');
+}
+
+function label(finding) {
+  if (finding.kind === 'review') return '待人工复核';
+  if (finding.kind === 'advice') return '建议与说明';
+  return finding.level;
+}
+
+function tone(finding) {
+  if (finding.kind !== 'risk') return finding.kind;
+  return finding.level === '重大风险' ? 'major' : 'general';
+}
+
+function showResults() {
+  clearInterval(timer);
+  view = 'results';
+  document.title = data.name + ' · 知诺';
+  const stats = counts(data.findings);
+  const filters = [['all', '全部', stats.all], ...categories.map(([key, , short]) => [key, short, stats[key]])];
+  shell(`<div class="result-heading">
+    <div class="contract-heading">
+      <button class="icon-button back-link" data-action="home" aria-label="返回样本列表" title="返回样本列表">←</button>
+      <div><h1>${h(data.name)}</h1><p>${data.pages} 页 · 买方视角 · 脱敏样本</p></div>
+    </div>
+    <button class="secondary" data-action="export" aria-label="导出演示摘要" title="导出演示摘要">${icon('download')}<span>导出摘要</span></button>
+  </div>
+  <div class="mobile-switch" role="group" aria-label="审阅面板">
+    <button data-pane="findings" aria-controls="findings-pane">审核发现</button>
+    <button data-pane="document" aria-controls="document-pane">合同原文</button>
+  </div>
+  <section class="review-workspace">
+    <section class="document-pane" id="document-pane" aria-label="合同原文">
+      <div class="document-toolbar">
+        <h2>合同原文</h2><span class="document-type">脱敏文本</span>
+        <div class="page-controls">
+          <button class="icon-button" data-action="prev" aria-label="上一页">‹</button>
+          <label><select id="page-select" aria-label="选择合同页码">${Array.from({ length: data.pages }, (_, index) => `<option>${index + 1}</option>`).join('')}</select> / ${data.pages}</label>
+          <button class="icon-button" data-action="next" aria-label="下一页">›</button>
+        </div>
+      </div>
+      <div class="document-scroll" id="document-scroll"></div>
+      <div class="document-footer">${icon('link')} 点击段落旁数字查看关联发现</div>
+    </section>
+    <section class="findings-pane" id="findings-pane" aria-label="审核发现">
+      <div class="pane-heading"><h2>审核发现 <span class="count-bubble">${stats.all}</span></h2><span id="confirmation-count" role="status"></span></div>
+      <div class="summary-strip">${categories.map(([key, title]) => `
+        <button class="summary-cell ${key}" data-filter="${key}"><strong>${stats[key]}</strong><span><i class="severity-dot"></i>${title}</span></button>`).join('')}</div>
+      <div id="findings-controls">
+        <div class="filter-tabs" role="group" aria-label="筛选审核发现">${filters.map(([key, title, count]) => `<button data-filter="${key}">${title}<span>${count}</span></button>`).join('')}</div>
+        <label class="search-box">${icon('search')}<input id="risk-search" type="search" placeholder="搜索风险或规则编号" aria-label="搜索审核发现"></label>
+        <div class="filter-status">
+          <label><input id="pending-only" type="checkbox"> 仅看未审阅</label>
+          <span id="visible-count" role="status"></span>
+        </div>
+      </div>
+      <div id="related-note" class="related-note" hidden>
+        <span id="related-description"></span><button class="text-button" data-action="exit-related">返回原列表</button>
+      </div>
+      <div class="finding-list" id="finding-list"></div>
+    </section>
+  </section>`);
+  $('#page-select').onchange = event => {
+    page = Number(event.target.value);
+    renderDocument({ resetScroll: true });
+  };
+  $('#risk-search').oninput = event => {
+    query = event.target.value;
+    refreshFindings();
+  };
+  $('#pending-only').onchange = event => {
+    pendingOnly = event.target.checked;
+    refreshFindings();
+  };
+  showPane(mobilePane, false);
+  renderFindings();
+  renderDocument({ focusLayout: selectedFinding()?.evidence[activeEvidence]?.layout });
+  $('#main').focus({ preventScroll: true });
+}
+
+function showPane(pane, focus = true) {
+  mobilePane = pane;
+  $('.review-workspace').dataset.pane = pane;
+  document.querySelectorAll('.mobile-switch button').forEach(button => {
+    button.setAttribute('aria-pressed', button.dataset.pane === pane);
+  });
+  if (focus && mobileScreen.matches) {
+    const tab = document.querySelector(`.mobile-switch [data-pane="${pane}"]`);
+    tab.focus({ preventScroll: true });
+    tab.scrollIntoView({ block: 'nearest' });
+  }
+  if (pane === 'document' && pendingLayout) {
+    scrollToLayout(pendingLayout);
+    pendingLayout = null;
+  }
+}
+
+function selectedFinding() {
+  return data.findings.find(finding => finding.id === selected);
+}
+
+function filteredFindings() {
+  return visibleFindings(data.findings, { filter, query, pendingOnly, reviewed, relatedLayout });
+}
+
+function findingDetail(finding) {
+  const quotes = finding.evidence.map((evidence, index) => `<button class="evidence-quote"
+      data-evidence="${index}" aria-pressed="${index === activeEvidence}">
+    <span>${icon('link')}<b class="evidence-caption">第 ${evidence.page} 页 · ${index === activeEvidence ? '当前证据' : '定位原文'}</b></span>
+    <q>${h(evidence.quote || '参见关联原文块')}</q>
+  </button>`).join('');
+  const absence = finding.absence;
+  const proof = absence
+    ? `<strong>历史缺失依据</strong><p>${h(absence.basis)}</p>
+      <small>覆盖状态：${h(absence.coverage === 'FULL_TEXT_NO_CANDIDATE' ? '已检索完成解析的材料，未找到候选依据' : absence.coverage)}<br>历史检索了 ${absence.searched} 个原文块。范围取决于当时提交的合同及附件。</small>`
+    : '<strong>暂无可定位的直接引文</strong><p>可浏览样本全文，结合合同内容判断。</p>';
+  return `<div class="finding-detail">
+    <p>${h(finding.analysis)}</p>
+    ${quotes ? `<div class="detail-label">原文证据 <span>${finding.evidence.length} 处</span></div>${quotes}` :
+      `<div class="missing-proof">${proof}<button class="text-button" data-action="browse">浏览合同全文</button></div>`}
+    ${finding.suggestion ? `<div class="suggestion"><strong>处理建议</strong><p>${h(finding.suggestion)}</p></div>` : ''}
+    <details class="rule-disclosure"><summary>审查规则 <span>${finding.rules.length} 项来源</span></summary>
+      <div class="rule-list">${finding.rules.map(rule => `<code>${h(rule)}</code>`).join('') || '<span>历史审核说明</span>'}</div>
+    </details>
+    <button class="confirm-button" data-confirm="${h(finding.id)}" aria-pressed="${reviewed.has(finding.id)}">
+      ${icon('check')}${reviewed.has(finding.id) ? '撤销已审阅' : '标记已审阅'}
+    </button>
+  </div>`;
+}
+
+function renderFindings(visible = filteredFindings()) {
+  $('#finding-list').innerHTML = visible.length ? visible.map(finding => {
+    const expanded = finding.id === selected;
+    return `<article class="finding-card ${tone(finding)} ${expanded ? 'selected' : ''}" id="finding-${h(finding.id)}">
+      <button class="finding-title" data-select="${h(finding.id)}" aria-expanded="${expanded}">
+        <div><div class="finding-tags"><span class="severity-label ${tone(finding)}">${h(label(finding))}</span>
+          <span>${h(finding.category)}</span>${reviewed.has(finding.id) ? '<span class="confirmed">已审阅</span>' : ''}</div>
+          <h3>${h(finding.title)}</h3></div>${icon('chevron')}
+      </button>
+      ${expanded ? findingDetail(finding) : ''}
+    </article>`;
+  }).join('') : `<div class="empty-state">
+    <h3>${pendingOnly && reviewed.size === data.findings.length ? '已审阅全部发现' : '没有匹配的审核发现'}</h3>
+    <button class="secondary" data-action="clear-filters">查看全部</button>
+  </div>`;
+  $('#confirmation-count').textContent = `已审阅 ${reviewed.size} / ${data.findings.length}`;
+  $('#visible-count').textContent = `显示 ${visible.length} 项`;
+  $('#findings-controls').hidden = Boolean(relatedLayout);
+  $('#related-note').hidden = !relatedLayout;
+  if (relatedLayout) $('#related-description').textContent = `当前段落关联 ${visible.length} 项`;
+  document.querySelectorAll('[data-filter]').forEach(button => {
+    button.setAttribute('aria-pressed', String(!relatedLayout && button.dataset.filter === filter));
+    button.disabled = Boolean(relatedLayout);
+  });
+}
+
+function renderTable(text, quotes) {
+  const lines = text.split('\n').filter(line =>
+    line.trim().startsWith('|') && !/^\s*\|[\s:|-]+\|\s*$/.test(line));
+  return `<div class="table-wrap"><table>${lines.map((line, index) => {
+    const tag = index ? 'td' : 'th';
+    const cells = line.trim().slice(1, -1).split('|');
+    return `<tr>${cells.map(cell => {
+      const value = cell.trim();
+      const matching = quotes.map(quote => quote.includes(value) && value.length > 1 ? value : quote);
+      return `<${tag}>${highlight(value, matching)}</${tag}>`;
+    }).join('')}</tr>`;
+  }).join('')}</table></div>`;
+}
+
+function renderDocument({ focusLayout, resetScroll = false } = {}) {
+  const finding = selectedFinding();
+  const pane = $('#document-scroll');
+  const scroll = pane.scrollTop;
+  $('#page-select').value = page;
+  $('[data-action="prev"]').disabled = page <= 1;
+  $('[data-action="next"]').disabled = page >= data.pages;
+  const rows = data.layouts.filter(layout => layout.page === page);
+  pane.innerHTML = `<div class="paper"><header class="paper-header">
+    <span>合同原文 / 脱敏副本</span><span>${String(page).padStart(2, '0')}</span></header>
+    ${rows.map(layout => {
+      const count = data.findings.filter(item => item.evidence.some(evidence => evidence.layout === layout.id)).length;
+      const active = finding?.evidence[activeEvidence]?.layout === layout.id;
+      const quotes = finding?.evidence.filter(evidence => evidence.layout === layout.id && evidence.exact)
+        .map(evidence => evidence.quote) ?? [];
+      const content = layout.text.trim().startsWith('|') ? renderTable(layout.text, quotes) :
+        `<p class="${/^第.{1,5}条/.test(layout.text) ? 'clause-heading' : ''}">${highlight(layout.text, quotes)}</p>`;
+      return `<div class="text-block ${active ? 'linked' : ''}" id="layout-${h(layout.id)}">
+        ${count ? `<button class="block-indicator" data-layout="${h(layout.id)}" aria-label="查看此段关联的 ${count} 项审核发现">${count}</button>` : ''}
+        ${content}
+      </div>`;
+    }).join('')}
+    <footer class="paper-footer">${h(data.name)} · ${page} / ${data.pages}</footer></div>`;
+  pane.scrollTop = resetScroll ? 0 : scroll;
+  pendingLayout = null;
+  if (focusLayout && pane.clientHeight) scrollToLayout(focusLayout);
+  else if (focusLayout) pendingLayout = focusLayout;
+}
+
+function scrollToLayout(id) {
+  const target = document.getElementById('layout-' + id);
+  const pane = $('#document-scroll');
+  if (target) pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top - 24;
+}
+
+function revealFinding() {
+  const card = document.getElementById('finding-' + selected);
+  const list = $('#finding-list');
+  if (card) list.scrollTop += card.getBoundingClientRect().top - list.getBoundingClientRect().top;
+}
+
+function focusSelected() {
+  document.getElementById('finding-' + selected)?.querySelector('button').focus({ preventScroll: true });
+}
+
+function selectFinding(id) {
+  if (selected === id) {
+    selected = null;
+    activeEvidence = null;
+    renderFindings();
+    renderDocument();
+    document.getElementById('finding-' + id)?.querySelector('button').focus({ preventScroll: true });
+    return;
+  }
+  selected = id;
+  const evidence = selectedFinding().evidence;
+  const relatedIndex = relatedLayout ? evidence.findIndex(item => item.layout === relatedLayout) : -1;
+  activeEvidence = evidence.length ? Math.max(0, relatedIndex) : null;
+  renderFindings();
+  revealFinding();
+  focusSelected();
+  if (evidence.length) page = evidence[activeEvidence].page;
+  renderDocument({ focusLayout: evidence[activeEvidence]?.layout });
+}
+
+function openEvidence(index) {
+  const quotes = selectedFinding().evidence;
+  const evidence = quotes[index];
+  activeEvidence = index;
+  page = evidence.page;
+  showPane('document');
+  document.querySelectorAll('[data-evidence]').forEach(button => {
+    const buttonIndex = Number(button.dataset.evidence);
+    const active = buttonIndex === index;
+    button.setAttribute('aria-pressed', String(active));
+    button.querySelector('.evidence-caption').textContent = `第 ${quotes[buttonIndex].page} 页 · ${active ? '当前证据' : '定位原文'}`;
+  });
+  renderDocument({ focusLayout: evidence.layout });
+}
+
+function openRelated(layout) {
+  relatedLayout = layout;
+  const related = filteredFindings();
+  const current = related.find(finding => finding.id === selected) ?? related[0];
+  selected = current.id;
+  activeEvidence = current.evidence.findIndex(evidence => evidence.layout === layout);
+  renderFindings(related);
+  showPane('findings', false);
+  revealFinding();
+  focusSelected();
+  renderDocument();
+}
+
+function refreshFindings({ resetScroll = true } = {}) {
+  const visible = filteredFindings();
+  if (!visible.some(finding => finding.id === selected)) {
+    selected = null;
+    activeEvidence = null;
+    renderDocument();
+  }
+  renderFindings(visible);
+  if (resetScroll) $('#finding-list').scrollTop = 0;
+}
+
+function toggleReviewed(id) {
+  if (reviewed.has(id)) reviewed.delete(id);
+  else reviewed.add(id);
+  savedReviews[data.id] = [...reviewed];
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(savedReviews));
+  } catch {
+    toast('当前浏览器无法保存进度，审阅状态仅保留在本次访问中');
+  }
+  refreshFindings({ resetScroll: false });
+  const card = document.getElementById('finding-' + id);
+  const nextFocus = card?.querySelector('[data-confirm]') ?? $('#pending-only');
+  nextFocus.focus({ preventScroll: true });
+}
+
+function exportSummary() {
+  const stats = counts(data.findings);
+  const lines = [
+    `知诺 · ${data.name} · 演示审阅摘要`,
+    data.version,
+    '买方视角 · 脱敏样本 · 历史结果',
+    `重大风险 ${stats.major} 项 · 一般风险 ${stats.general} 项 · 待复核 ${stats.review} 项 · 建议 ${stats.advice} 项`,
+    `当前浏览器已审阅 ${reviewed.size} / ${stats.all} 项`,
+    '',
+  ];
+  for (const finding of data.findings) {
+    lines.push(`${finding.id} [${label(finding)}] ${finding.title}`, finding.analysis, ...evidenceSummary(finding));
+    if (finding.suggestion) lines.push('处理建议：' + finding.suggestion);
+    lines.push(reviewed.has(finding.id) ? '进度：已审阅' : '进度：未审阅', '');
+  }
+  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `知诺-${data.name}-演示摘要.txt`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('已导出演示摘要');
+}
+
+app.addEventListener('click', event => {
+  const target = event.target.closest('button, a[data-open]');
+  if (!target) return;
+  const action = target.dataset;
+  if (action.open) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    return loadSample(action.open, false);
+  }
+  if (action.start) return loadSample(action.start, true);
+  if (action.pane) {
+    showPane(action.pane);
+    if (action.pane === 'findings') revealFinding();
+    return;
+  }
+  if (action.filter) {
+    filter = action.filter;
+    refreshFindings();
+    return;
+  }
+  if (action.select) return selectFinding(action.select);
+  if (action.evidence !== undefined) return openEvidence(Number(action.evidence));
+  if (action.layout) return openRelated(action.layout);
+  if (action.confirm) return toggleReviewed(action.confirm);
+  switch (action.action) {
+    case 'home': return home({ focus: true });
+    case 'samples':
+      home();
+      $('#samples').scrollIntoView({ block: 'start' });
+      return;
+    case 'about': return $('#about-dialog').showModal();
+    case 'close-dialog': return $('#about-dialog').close();
+    case 'skip': return showResults();
+    case 'export': return exportSummary();
+    case 'clear-file':
+      $('#file-input').value = '';
+      $('#upload-status').replaceChildren();
+      return $('#dropzone').focus();
+    case 'prev':
+      page--;
+      return renderDocument({ resetScroll: true });
+    case 'next':
+      page++;
+      return renderDocument({ resetScroll: true });
+    case 'exit-related':
+      relatedLayout = null;
+      refreshFindings();
+      return $('#risk-search').focus();
+    case 'clear-filters':
+      filter = 'all';
+      query = '';
+      pendingOnly = false;
+      $('#risk-search').value = '';
+      $('#pending-only').checked = false;
+      refreshFindings();
+      return $('#risk-search').focus();
+    case 'browse':
+      page = 1;
+      showPane('document');
+      return renderDocument({ resetScroll: true });
+  }
 });
-app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-layout]')){e.preventDefault();e.target.click();}});
-document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>e.preventDefault());
-try{const r=await fetch('./demo-data/catalog.json');if(!r.ok)throw Error();catalog=await r.json();home();}
-catch{app.innerHTML='<main class="load-error"><h1>暂时无法载入演示样本</h1><p>请确认演示服务已启动，然后刷新页面。</p><button id="retry-load">重新载入</button></main>';$('#retry-load').onclick=()=>location.reload();}
+
+function renderFromUrl() {
+  const id = new URLSearchParams(location.search).get('sample');
+  home({ updateUrl: false });
+  if (id && catalog.some(sample => sample.id === id)) loadSample(id, false, false);
+}
+
+document.addEventListener('dragover', event => event.preventDefault());
+document.addEventListener('drop', event => event.preventDefault());
+
+try {
+  const response = await fetch('./demo-data/catalog.json');
+  if (!response.ok) throw new Error('样本目录无法读取');
+  catalog = await response.json();
+  window.addEventListener('popstate', renderFromUrl);
+  renderFromUrl();
+} catch {
+  app.innerHTML = `<main class="load-error"><h1>暂时无法载入演示样本</h1>
+    <p>请检查网络后重试。</p><button class="secondary" id="retry-load">重新载入</button></main>`;
+  $('#retry-load').onclick = () => location.reload();
+}

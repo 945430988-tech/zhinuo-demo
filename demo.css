@@ -11,3 +11,168 @@
 @media(max-width:950px){.app-home .sidebar,.app-progress .sidebar{width:76px;padding:18px 12px;align-items:center;gap:24px}.app-home .workspace,.app-progress .workspace{margin-left:76px}.app-home .brand-name,.app-progress .brand-name,.app-home .nav-item span,.app-progress .nav-item span{display:none}.app-home .nav-item,.app-progress .nav-item{width:44px;justify-content:center;padding:0}.app-home .avatar,.app-progress .avatar{margin-left:0}.home-content{padding:35px 28px 20px}.sample-meta{min-width:75px}.review-workspace{grid-template-columns:minmax(0,1fr) 340px}.paper{padding:22px 24px}.document-scroll{padding:16px}.text-block p{font-size:14px}.block-indicator{right:-17px;width:15px}.filter-tabs{padding:0 14px;gap:11px}.filter-tabs button{font-size:11px}.filter-tabs button span{font-size:9px}.pane-heading{padding:0 18px}.summary-strip{padding-left:11px;padding-right:11px}.finding-list{padding:0 10px 15px}.finding-detail{padding-left:25px}.document-type{display:none}.progress-page{margin:35px 24px;padding:30px}}
 @media(max-width:720px){.sidebar,.app-home .sidebar,.app-progress .sidebar{display:none}.workspace,.app-home .workspace,.app-progress .workspace{margin-left:0}.topbar{padding:0 16px;height:50px}.breadcrumb{font-size:11px}.breadcrumb span{padding:0 6px}.mode-badge{font-size:10px;padding:6px}.home-content{padding:30px 20px 20px}.welcome h1{font-size:24px}.subtitle{font-size:12px}.welcome{margin-bottom:24px}.upload-panel{padding:18px}.section-heading h2{font-size:14px}.perspective-choice{font-size:10px}.dropzone{padding:25px 12px}.dropzone strong{font-size:13px}.sample-card{flex-wrap:wrap;padding:18px 0;gap:12px}.sample-info{flex:1}.sample-info p{font-size:11px}.sample-meta{font-size:10px;min-width:64px}.sample-actions{margin-left:52px;gap:20px}.sample-actions .small{padding:7px 10px;font-size:11px}.workflow-strip{gap:7px;font-size:10px;flex-wrap:wrap;margin-top:28px}.workflow-strip>span:first-child{display:none}.page-footer{font-size:9px;gap:10px}.app-results main{height:auto}.result-heading{height:80px;padding:0 16px;gap:10px}.result-heading h1{font-size:16px}.result-heading>.secondary{padding:8px}.result-heading>.secondary span{display:none}.contract-heading{gap:8px}.review-workspace{display:flex;flex-direction:column}.document-pane{height:440px}.findings-pane{height:760px;border-left:0;border-top:1px solid var(--line)}.document-toolbar{padding:0 20px}.document-type{display:block}.document-scroll{padding:16px 24px}.paper{padding:20px 30px}.paper .text-block p{font-size:14px}.block-indicator{right:-19px}.pane-heading{padding:0 20px}.summary-strip{padding:0 16px 12px}.summary-cell strong{font-size:24px}.filter-tabs{gap:clamp(8px,3vw,20px);padding:0 16px}.filter-tabs button{font-size:12px}.finding-list{padding:0 16px 18px}.finding-title{padding:16px 12px}.finding-detail{padding-left:31px}.progress-page{margin:30px 18px;padding:28px 22px}.progress-page h1{font-size:20px}.stages li{gap:11px}.stages p{font-size:10px}.stages strong{font-size:12px}.stages small{font-size:9px}dialog{margin:20px;padding:24px}.toast{font-size:11px;max-width:90vw;width:max-content}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* Sample-first entry */
+.home-content {
+  max-width: 1040px;
+}
+.home-content .welcome {
+  padding: 26px 28px;
+  border-radius: 12px;
+  border: 1px solid #e0e8fa;
+  background: #f6f8ff;
+}
+.home-content .welcome h1 {
+  margin-bottom: 8px;
+}
+.sample-panel {
+  margin-top: 0;
+}
+.sample-info .sample-facts {
+  margin-top: 9px;
+  color: #626e84;
+}
+.sample-actions .primary {
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sample-load-status {
+  color: var(--muted);
+  margin: 12px 0 0;
+  font-size: 12px;
+}
+.sample-load-status:empty {
+  display: none;
+}
+.local-preview {
+  margin-top: 26px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.local-preview summary {
+  cursor: pointer;
+  color: #55627a;
+  font-size: 13px;
+}
+.local-preview p {
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+/* Review controls and links */
+.mobile-switch {
+  display: none;
+}
+#findings-controls {
+  flex-shrink: 0;
+}
+.summary-cell[aria-pressed=true] {
+  background: #f2f5ff;
+}
+.summary-cell:disabled {
+  opacity: .7;
+}
+.filter-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 20px 12px;
+  font-size: 12px;
+  color: #637089;
+}
+.filter-status label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.filter-status input {
+  accent-color: var(--blue);
+}
+.related-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 14px 12px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.related-note button {
+  font-size: 11px;
+  padding: 6px 8px;
+}
+.block-indicator {
+  width: 24px;
+  height: 24px;
+  right: -25px;
+}
+.evidence-quote[aria-pressed=true] {
+  border-left-color: var(--blue);
+  background: #eef3ff;
+}
+.evidence-quote .evidence-caption {
+  font-weight: 500;
+}
+@media (max-width: 720px) {
+  .home-content .welcome {
+    padding: 20px;
+  }
+  .sample-actions {
+    margin-left: 0;
+    flex-basis: 100%;
+    gap: 14px;
+  }
+  .app-results main {
+    height: calc(100dvh - 50px);
+    min-height: 440px;
+  }
+  .result-heading {
+    height: 64px;
+  }
+  .mobile-switch {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+    padding: 5px 12px;
+    border-bottom: 1px solid var(--line);
+    background: #f9fafc;
+  }
+  .mobile-switch button {
+    flex: 1;
+    padding: 9px 6px;
+    border: 0;
+    border-radius: 5px;
+    color: #617089;
+    background: transparent;
+    font-size: 13px;
+  }
+  .mobile-switch button[aria-pressed=true] {
+    color: var(--blue);
+    background: #edf2ff;
+    font-weight: 600;
+  }
+  .review-workspace .document-pane,
+  .review-workspace .findings-pane {
+    flex: 1;
+    height: auto;
+    border-top: 0;
+  }
+  .review-workspace[data-pane=findings] .document-pane,
+  .review-workspace[data-pane=document] .findings-pane {
+    display: none;
+  }
+  .summary-strip {
+    padding-bottom: 4px;
+  }
+  .search-box {
+    margin-top: 9px;
+    margin-bottom: 9px;
+  }
+  .block-indicator {
+    right: -24px;
+  }
+}

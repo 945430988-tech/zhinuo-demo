@@ -266,6 +266,93 @@ a.evaluation-entry {
 .evaluation-note:last-child {
   margin-bottom: 0;
 }
+.attribution-list {
+  margin: 16px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.attribution-item + .attribution-item {
+  border-top: 1px solid var(--line);
+}
+.attribution-item summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+  grid-template-areas: "title status arrow" "finding finding arrow";
+  align-items: center;
+  gap: 5px 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.attribution-item summary::-webkit-details-marker {
+  display: none;
+}
+.attribution-item summary:hover,
+.attribution-item[open] summary {
+  background: #f7f9fe;
+}
+.attribution-title {
+  grid-area: title;
+  font-size: 14px;
+  font-weight: 600;
+}
+.attribution-status {
+  grid-area: status;
+  justify-self: start;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #edf2ff;
+  color: #234696;
+  font-size: 11px;
+}
+.attribution-finding {
+  grid-area: finding;
+  color: #535f74;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.attribution-item summary .icon {
+  grid-area: arrow;
+  width: 14px;
+  height: 14px;
+  color: var(--blue);
+}
+.attribution-item[open] summary .icon {
+  transform: rotate(90deg);
+}
+.attribution-item dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+  padding: 14px;
+}
+.attribution-item dt {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.attribution-item dd {
+  margin: 0;
+  color: #45536b;
+  font-size: 13px;
+  line-height: 1.75;
+}
+.attribution-list + .text-button {
+  text-decoration: none;
+}
+.attribution-list + .text-button:hover {
+  text-decoration: underline;
+}
+@media (max-width: 540px) {
+  .attribution-item summary {
+    grid-template-columns: minmax(0, 1fr) 16px;
+    grid-template-areas: "title arrow" "finding finding" "status status";
+  }
+  .attribution-item dl {
+    grid-template-columns: 1fr;
+  }
+}
 .case-comparison,
 .case-sources,
 .case-analysis,

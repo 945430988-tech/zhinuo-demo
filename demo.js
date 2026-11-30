@@ -3,7 +3,7 @@ import {
   readReviewed, readDecisions, reviewOutcomes, needsReviewNote, maxNoteLength, reviewError,
   nextUndecided, buildReviewSummary,
   evaluationMetrics, resolveCaseEvidence,
-} from './demo-model.js?v=4';
+} from './demo-model.js?v=5';
 const $=s=>document.querySelector(s),app=$('#app');
 const icons={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',file:'M14 2H5v20h14V7z M14 2v6h5 M8 12h8 M8 16h6',arrow:'M5 12h14 M14 7l5 5-5 5',upload:'M12 16V3 M7 8l5-5 5 5 M4 15v5h16v-5',check:'M5 12l4 4L19 6',search:'M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',shield:'M12 2l8 4v6c0 6-8 10-8 10S4 18 4 12V6z M8 12l3 3 5-6',clock:'M12 8v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',info:'M12 11v6 M12 7h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',download:'M12 3v13 M7 11l5 5 5-5 M4 17v4h16v-4',chevron:'M9 5l7 7-7 7'};
 const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]||icons.file}"/></svg>`;
@@ -46,7 +46,7 @@ const sessionDecisions = new Map();
 let evaluationRequest;
 
 function loadEvaluation() {
-  evaluationRequest ??= fetch('./demo-data/evaluation.json?v=4').then(response => {
+  evaluationRequest ??= fetch('./demo-data/evaluation.json?v=5').then(response => {
     if (!response.ok) throw new Error('评测摘要无法读取');
     return response.json();
   }).catch(error => {
@@ -205,7 +205,32 @@ function benchmarkRows(samples) {
   </tr>`).join('');
 }
 
-function evaluationContent({ samples, caseStudy }) {
+function attributionOverview(items) {
+  const fields = [
+    ['stage', '错在哪一步'],
+    ['verification', '怎么确认根因'],
+    ['fix', '后来怎么修'],
+    ['remaining', '验证与人工裁定'],
+  ];
+  return `<section class="evaluation-section" aria-labelledby="badcase-overview">
+    <h2 id="badcase-overview">Badcase 归因总览</h2>
+    <p class="evaluation-context">先回原页核对，再沿着解析、字段、审查输入和输出查找问题。展开任一类查看证据、修复和验证状态。</p>
+    <div class="attribution-list">
+      ${items.map(item => `<details class="attribution-item">
+        <summary>
+          <span class="attribution-title">${h(item.title)}</span>
+          <span class="attribution-status">${h(item.status)}</span>
+          <span class="attribution-finding">${h(item.finding)}</span>
+          ${icon('chevron')}
+        </summary>
+        <dl>${fields.map(([key, title]) => `<div><dt>${title}</dt><dd>${h(item[key])}</dd></div>`).join('')}</dl>
+      </details>`).join('')}
+    </div>
+    ${caseLink('查看 BS007 完整案例')}
+  </section>`;
+}
+
+function evaluationContent({ samples, attribution, caseStudy }) {
   const sample = samples[caseStudy.referenceIndex];
   const scored = samples.reduce((total, item) => total + item.first.tp + item.first.fn, 0);
   const deferred = samples.reduce((total, item) => total + item.deferred, 0);
@@ -214,6 +239,7 @@ function evaluationContent({ samples, caseStudy }) {
       <button class="text-button" data-action="home">← 返回合同工作台</button>
       <h1>评测与改进</h1>
     </div>
+    ${attributionOverview(attribution)}
     <section class="evaluation-section" aria-labelledby="bs007-case">
       <p class="evaluation-context">BS007 · 线路设备采购协议 · 买方视角 · <code>${h(caseStudy.rule)}</code></p>
       <h2 id="bs007-case" tabindex="-1">${h(caseStudy.title)}</h2>

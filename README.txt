@@ -9,3 +9,6 @@
 部署方式：GitHub Pages，main 分支，根目录 /。
 资源使用相对路径，无需后端服务器、API 密钥或付费模型调用。
 本仓库仅包含演示页面和脱敏样本，不包含原始合同、完整后台、私有规则库、Gold 或环境配置。
+
+演示地址：https://945430988-tech.github.io/zhinuo-demo/
+仓库地址：https://github.com/945430988-tech/zhinuo-demo

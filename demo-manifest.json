@@ -45,6 +45,8 @@
     "known_secret_values_found": 0,
     "personal_absolute_paths_found": 0
   },
-  "uploaded": false,
-  "api_calls": 0
+  "uploaded": true,
+  "api_calls": 0,
+  "repository_url": "https://github.com/945430988-tech/zhinuo-demo",
+  "site_url": "https://945430988-tech.github.io/zhinuo-demo/"
 }

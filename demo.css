@@ -455,6 +455,26 @@ a.evaluation-entry {
   border-color: #eedfbe;
   background: #fff9ed;
 }
+.case-rule-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.case-rule-list li {
+  max-width: 100%;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #e7edf9;
+  color: #234686;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.dedup-validation {
+  margin-top: 12px;
+}
 .evaluation-metrics {
   margin-bottom: 12px;
 }

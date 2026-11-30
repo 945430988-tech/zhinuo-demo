@@ -3,13 +3,13 @@ import {
   readReviewed, readDecisions, reviewOutcomes, needsReviewNote, maxNoteLength, reviewError,
   nextUndecided, buildReviewSummary,
   evaluationMetrics, resolveCaseEvidence,
-} from './demo-model.js?v=6';
+} from './demo-model.js?v=7';
 const $=s=>document.querySelector(s),app=$('#app');
 const icons={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',file:'M14 2H5v20h14V7z M14 2v6h5 M8 12h8 M8 16h6',arrow:'M5 12h14 M14 7l5 5-5 5',upload:'M12 16V3 M7 8l5-5 5 5 M4 15v5h16v-5',check:'M5 12l4 4L19 6',search:'M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',shield:'M12 2l8 4v6c0 6-8 10-8 10S4 18 4 12V6z M8 12l3 3 5-6',clock:'M12 8v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',info:'M12 11v6 M12 7h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',download:'M12 3v13 M7 11l5 5 5-5 M4 17v4h16v-4',chevron:'M9 5l7 7-7 7'};
 const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]||icons.file}"/></svg>`;
 const legacyStorageKey = 'zhinuo-demo.reviewed.v1';
 const storageKey = 'zhinuo-demo.decisions.v1';
-const caseAnchors = new Map([['case', 'bs007-case'], ['missed', 'bs005-case']]);
+const caseAnchors = new Map([['case', 'bs007-case'], ['missed', 'bs005-case'], ['dedup', 'bs010-case']]);
 const mobileScreen = matchMedia('(max-width: 720px)');
 const stages = [
   ['读取脱敏合同', '载入保存的原文与页码'],
@@ -47,7 +47,7 @@ const sessionDecisions = new Map();
 let evaluationRequest;
 
 function loadEvaluation() {
-  evaluationRequest ??= fetch('./demo-data/evaluation.json?v=6').then(response => {
+  evaluationRequest ??= fetch('./demo-data/evaluation.json?v=7').then(response => {
     if (!response.ok) throw new Error('评测摘要无法读取');
     return response.json();
   }).catch(error => {
@@ -230,6 +230,7 @@ function attributionOverview(items) {
     <nav class="evaluation-case-links" aria-label="评测案例">
       ${caseLink('查看 BS007 误报案例')}
       ${caseLink('查看 BS005 漏报案例', 'missed')}
+      ${caseLink('查看 BS010 重复计数案例', 'dedup')}
     </nav>
   </section>`;
 }
@@ -255,7 +256,38 @@ function missedCaseContent({ title, summary, references, steps, evaluation }) {
   </section>`;
 }
 
-function evaluationContent({ samples, attribution, caseStudy, missedCase }) {
+function caseRuleList(rules) {
+  return `<ul class="case-rule-list" aria-label="规则来源">
+    ${rules.map(rule => `<li><code>${h(rule)}</code></li>`).join('')}
+  </ul>`;
+}
+
+function dedupCaseContent({ title, summary, sources, match, merge, merged, validation }) {
+  return `<section class="evaluation-section" aria-labelledby="bs010-case">
+    <p class="evaluation-context">重复计数案例 · BS010 · 买方视角</p>
+    <h2 id="bs010-case" tabindex="-1">${h(title)}</h2>
+    <p class="evaluation-note">${h(summary)}</p>
+    <h3>合并前的两路发现（脱敏摘要）</h3>
+    <div class="case-comparison">
+      ${sources.map(item => `<div class="case-result">
+        <strong>${h(item.label)}</strong><span>${h(item.evidence)}</span>${caseRuleList(item.rules)}
+      </div>`).join('')}
+    </div>
+    <div class="case-analysis">
+      <div><h3>怎么确认重复</h3><p>${h(match)}</p></div>
+      <div><h3>怎么合并并保留来源</h3><p>${h(merge)}</p></div>
+    </div>
+    <h3>合并后保留的两项风险</h3>
+    <div class="case-comparison">
+      ${merged.map(item => `<div class="case-result replay">
+        <strong>${h(item.label)}</strong><span>${h(item.evidence)}</span>${caseRuleList(item.rules)}
+      </div>`).join('')}
+    </div>
+    <p class="evaluation-note dedup-validation">${h(validation)}</p>
+  </section>`;
+}
+
+function evaluationContent({ samples, attribution, caseStudy, missedCase, dedupCase }) {
   const sample = samples[caseStudy.referenceIndex];
   const scored = samples.reduce((total, item) => total + item.first.tp + item.first.fn, 0);
   const deferred = samples.reduce((total, item) => total + item.deferred, 0);
@@ -290,6 +322,7 @@ function evaluationContent({ samples, attribution, caseStudy, missedCase }) {
       <p class="evaluation-note">首次盲测版本 <code>${h(caseStudy.firstVersion)}</code>，离线回放使用后续修复逻辑与同一份冻结参考标注。</p>
     </section>
     ${missedCaseContent(missedCase)}
+    ${dedupCaseContent(dedupCase)}
     <section class="evaluation-section" aria-labelledby="benchmark-title">
       <h2 id="benchmark-title">脱敏评测集摘要</h2>
       <p class="evaluation-context">${samples.length} 份买卖合同 · 买方视角 · ${scored} 条参考风险纳入计分 · ${deferred} 条暂缓计分</p>

@@ -3,12 +3,13 @@ import {
   readReviewed, readDecisions, reviewOutcomes, needsReviewNote, maxNoteLength, reviewError,
   nextUndecided, buildReviewSummary,
   evaluationMetrics, resolveCaseEvidence,
-} from './demo-model.js?v=5';
+} from './demo-model.js?v=6';
 const $=s=>document.querySelector(s),app=$('#app');
 const icons={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',file:'M14 2H5v20h14V7z M14 2v6h5 M8 12h8 M8 16h6',arrow:'M5 12h14 M14 7l5 5-5 5',upload:'M12 16V3 M7 8l5-5 5 5 M4 15v5h16v-5',check:'M5 12l4 4L19 6',search:'M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',shield:'M12 2l8 4v6c0 6-8 10-8 10S4 18 4 12V6z M8 12l3 3 5-6',clock:'M12 8v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',info:'M12 11v6 M12 7h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',download:'M12 3v13 M7 11l5 5 5-5 M4 17v4h16v-4',chevron:'M9 5l7 7-7 7'};
 const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]||icons.file}"/></svg>`;
 const legacyStorageKey = 'zhinuo-demo.reviewed.v1';
 const storageKey = 'zhinuo-demo.decisions.v1';
+const caseAnchors = new Map([['case', 'bs007-case'], ['missed', 'bs005-case']]);
 const mobileScreen = matchMedia('(max-width: 720px)');
 const stages = [
   ['读取脱敏合同', '载入保存的原文与页码'],
@@ -46,7 +47,7 @@ const sessionDecisions = new Map();
 let evaluationRequest;
 
 function loadEvaluation() {
-  evaluationRequest ??= fetch('./demo-data/evaluation.json?v=5').then(response => {
+  evaluationRequest ??= fetch('./demo-data/evaluation.json?v=6').then(response => {
     if (!response.ok) throw new Error('评测摘要无法读取');
     return response.json();
   }).catch(error => {
@@ -117,7 +118,7 @@ function sampleUrl(id, layoutId) {
 function evaluationUrl(section) {
   const url = new URL(sampleUrl(null), location.href);
   url.searchParams.set('view', 'evaluation');
-  if (section === 'case') url.hash = 'bs007-case';
+  if (caseAnchors.has(section)) url.hash = caseAnchors.get(section);
   return url.pathname + url.search + url.hash;
 }
 
@@ -125,8 +126,8 @@ function setRoute(url) {
   if (url !== location.pathname + location.search + location.hash) history.pushState(null, '', url);
 }
 
-function caseLink(text) {
-  return `<a class="text-button" href="${h(evaluationUrl('case'))}" data-evaluation="case">${text} ${icon('arrow')}</a>`;
+function caseLink(text, section = 'case') {
+  return `<a class="text-button" href="${h(evaluationUrl(section))}" data-evaluation="${h(section)}">${h(text)} ${icon('arrow')}</a>`;
 }
 
 function sampleCard(sample) {
@@ -226,11 +227,35 @@ function attributionOverview(items) {
         <dl>${fields.map(([key, title]) => `<div><dt>${title}</dt><dd>${h(item[key])}</dd></div>`).join('')}</dl>
       </details>`).join('')}
     </div>
-    ${caseLink('查看 BS007 完整案例')}
+    <nav class="evaluation-case-links" aria-label="评测案例">
+      ${caseLink('查看 BS007 误报案例')}
+      ${caseLink('查看 BS005 漏报案例', 'missed')}
+    </nav>
   </section>`;
 }
 
-function evaluationContent({ samples, attribution, caseStudy }) {
+function missedCaseContent({ title, summary, references, steps, evaluation }) {
+  return `<section class="evaluation-section" aria-labelledby="bs005-case">
+    <p class="evaluation-context">漏报案例 · BS005 · 买方视角</p>
+    <h2 id="bs005-case" tabindex="-1">${h(title)}</h2>
+    <p class="evaluation-note">${h(summary)}</p>
+    <h3>引用关系（脱敏摘要）</h3>
+    <div class="case-comparison">
+      ${references.map(item => `<div class="case-result">
+        <strong>${h(item.title)}</strong><span>${h(item.summary)}</span>
+      </div>`).join('')}
+    </div>
+    <ol class="missed-steps">
+      ${steps.map(step => `<li><h3>${h(step.title)}</h3><p>${h(step.detail)}</p></li>`).join('')}
+    </ol>
+    <div class="case-result missed-evaluation">
+      <strong>历史重跑 · 引用证据已补齐，独立风险仍未命中</strong>
+      <span>${h(evaluation)}</span>
+    </div>
+  </section>`;
+}
+
+function evaluationContent({ samples, attribution, caseStudy, missedCase }) {
   const sample = samples[caseStudy.referenceIndex];
   const scored = samples.reduce((total, item) => total + item.first.tp + item.first.fn, 0);
   const deferred = samples.reduce((total, item) => total + item.deferred, 0);
@@ -241,7 +266,7 @@ function evaluationContent({ samples, attribution, caseStudy }) {
     </div>
     ${attributionOverview(attribution)}
     <section class="evaluation-section" aria-labelledby="bs007-case">
-      <p class="evaluation-context">BS007 · 线路设备采购协议 · 买方视角 · <code>${h(caseStudy.rule)}</code></p>
+      <p class="evaluation-context">误报案例 · BS007 · 线路设备采购协议 · 买方视角 · <code>${h(caseStudy.rule)}</code></p>
       <h2 id="bs007-case" tabindex="-1">${h(caseStudy.title)}</h2>
       <div class="case-comparison">
         <div class="case-result first"><span>修复前 · 首次盲测</span><strong>重大风险 · ${h(caseStudy.firstOutput)}</strong></div>
@@ -264,6 +289,7 @@ function evaluationContent({ samples, attribution, caseStudy }) {
       ${metricComparison([sample])}
       <p class="evaluation-note">首次盲测版本 <code>${h(caseStudy.firstVersion)}</code>，离线回放使用后续修复逻辑与同一份冻结参考标注。</p>
     </section>
+    ${missedCaseContent(missedCase)}
     <section class="evaluation-section" aria-labelledby="benchmark-title">
       <h2 id="benchmark-title">脱敏评测集摘要</h2>
       <p class="evaluation-context">${samples.length} 份买卖合同 · 买方视角 · ${scored} 条参考风险纳入计分 · ${deferred} 条暂缓计分</p>
@@ -293,7 +319,7 @@ async function showEvaluation(section, updateUrl = true) {
     const report = await loadEvaluation();
     if (token !== loadId) return;
     shell(evaluationContent(report));
-    if (section === 'case') $('#bs007-case').focus();
+    if (caseAnchors.has(section)) document.getElementById(caseAnchors.get(section)).focus();
     else {
       window.scrollTo(0, 0);
       $('#main').focus({ preventScroll: true });
@@ -894,7 +920,8 @@ app.addEventListener('submit', event => {
 function renderFromUrl() {
   const params = new URLSearchParams(location.search);
   if (params.get('view') === 'evaluation') {
-    showEvaluation(location.hash === '#bs007-case' ? 'case' : 'overview', false);
+    const match = [...caseAnchors].find(([, id]) => location.hash === '#' + id);
+    showEvaluation(match?.[0] ?? 'overview', false);
     return;
   }
   const id = params.get('sample');

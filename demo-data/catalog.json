@@ -1,0 +1,36 @@
+[
+  {
+    "id": "bs008",
+    "name": "设备销售合同",
+    "subtitle": "交付、验收与付款责任",
+    "fileName": "设备销售合同（脱敏演示）.pdf",
+    "pages": 3,
+    "perspective": "买方",
+    "version": "真实重跑结果 · 通用合并规则离线回放",
+    "mode": "saved-result-demo",
+    "redaction": "主体、人员、联系方式、地址、账户及项目编号已替换；原文与引文同步替换。保留条款内容和历史结论，不作为新审核或法务签发结果。",
+    "counts": {
+      "major": 15,
+      "general": 4,
+      "review": 1,
+      "advice": 3
+    }
+  },
+  {
+    "id": "bs007",
+    "name": "线路设备采购协议",
+    "subtitle": "质量标准、知识产权与履约义务",
+    "fileName": "线路设备采购协议（脱敏演示）.pdf",
+    "pages": 4,
+    "perspective": "买方",
+    "version": "首次真实结果 · 原文核验离线回放",
+    "mode": "saved-result-demo",
+    "redaction": "主体、人员、联系方式、地址、账户及项目编号已替换；原文与引文同步替换。保留条款内容和历史结论，不作为新审核或法务签发结果。",
+    "counts": {
+      "major": 10,
+      "general": 1,
+      "review": 0,
+      "advice": 7
+    }
+  }
+]

@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "brand": "知诺",
+  "purpose": "PUBLIC_STATIC_DEMO",
+  "files": [
+    {
+      "path": "index.html",
+      "bytes": 444,
+      "sha256": "74c56b641fef93b1edc5e0503bd4c802d0f55f1950a47dac3057e6d64566bcd1"
+    },
+    {
+      "path": "demo.css",
+      "bytes": 23586,
+      "sha256": "bb31e5fbad14e4aa67895181335c10df75449b8fadbece0415634ce7bbbbce85"
+    },
+    {
+      "path": "demo.js",
+      "bytes": 20423,
+      "sha256": "38ab9a1e9818aeca1c4ebc7e1f5b4745f69e2cfec754e9ec480c940e0b55cb7e"
+    },
+    {
+      "path": "demo-model.js",
+      "bytes": 1624,
+      "sha256": "c009d999042bc63ea6b3bfa42701e357ba99d2c0ebd31d5bc55f7fad04e5f845"
+    },
+    {
+      "path": "demo-data/catalog.json",
+      "bytes": 1266,
+      "sha256": "70f0a2e9c5ecde73bf375a7fa20e81534884643283c2108c3508442212bc3e25"
+    },
+    {
+      "path": "demo-data/bs007.json",
+      "bytes": 54509,
+      "sha256": "3274aa6e319401dbb5302866a5463ead961108aa741d8092e3ae4b2ccb38d0d4"
+    },
+    {
+      "path": "demo-data/bs008.json",
+      "bytes": 38465,
+      "sha256": "01e77134ab1ab636efea172fcc0db9e8d31351c54983f999bd2fa7fc271bb959"
+    }
+  ],
+  "scan": {
+    "files_scanned": 7,
+    "credential_patterns_found": 0,
+    "known_secret_values_found": 0,
+    "personal_absolute_paths_found": 0
+  },
+  "uploaded": false,
+  "api_calls": 0
+}

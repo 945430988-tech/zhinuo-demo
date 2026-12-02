@@ -6,22 +6,22 @@
     {
       "path": "index.html",
       "bytes": 453,
-      "sha256": "9252693880afab0d2573b04bfc5b9f96f594aa05c6bf11e0df8e6da1b9f09086"
+      "sha256": "ac8ba0bbf4b42587280b287f4f3c01450bf367d3ffe62d81f6a8e1ec9cc0452e"
     },
     {
       "path": "demo.css",
-      "bytes": 34395,
-      "sha256": "399509117fc1dbd1557d1159b8873bd493475045a228b125746e265d536d6147"
+      "bytes": 35191,
+      "sha256": "64a50b990db6110fc795ba8bdafe6e714e18dd4a18fdf8b277e1f48061edb946"
     },
     {
       "path": "demo.js",
-      "bytes": 45768,
-      "sha256": "2e758e69ec168c596030cc9dff3a24525e739a992fbba1141744d485a159406d"
+      "bytes": 49491,
+      "sha256": "1ac6ed0328646cfc1f015d946d7153a071775a5650bd413f408caafef86a558b"
     },
     {
       "path": "demo-model.js",
-      "bytes": 6380,
-      "sha256": "fe8b25757d6599822eb4e41b353c128322b8c8afca418c2eb40e2dc606abeea3"
+      "bytes": 7076,
+      "sha256": "49cfdf7dd6c74167552679bc3a7a7e1bcf9ba7403bf283befecee47a65d871a7"
     },
     {
       "path": "demo-data/catalog.json",
@@ -42,10 +42,15 @@
       "path": "demo-data/evaluation.json",
       "bytes": 10995,
       "sha256": "8612b17fe20608e2704fa8feb70f47cacda159de91d185df014ab13596e06cc3"
+    },
+    {
+      "path": "demo-data/en.json",
+      "bytes": 48086,
+      "sha256": "977d707d118a634acb82930a367ced2cc70429900c643c9e6d5b1f43010c0a8e"
     }
   ],
   "scan": {
-    "files_scanned": 12,
+    "files_scanned": 13,
     "credential_patterns_found": 0,
     "known_secret_values_found": 0,
     "personal_absolute_paths_found": 0

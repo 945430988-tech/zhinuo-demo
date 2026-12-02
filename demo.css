@@ -349,6 +349,48 @@ a.evaluation-entry {
 .evaluation-case-links .text-button:hover {
   text-decoration: underline;
 }
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.language-switch {
+  padding: 6px 9px;
+  border: 1px solid #dce4f4;
+  border-radius: 5px;
+  background: #fff;
+  color: #234696;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.language-switch:hover {
+  background: #f2f6ff;
+}
+html[lang=en] .filter-tabs {
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 0;
+}
+html[lang=en] .summary-cell > span {
+  white-space: normal;
+}
+html[lang=en] .findings-pane,
+html[lang=en] .result-heading {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  html[lang=en] .breadcrumb {
+    line-height: 1.3;
+  }
+  html[lang=en] .result-actions .text-button {
+    white-space: normal;
+  }
+  html[lang=en] .attribution-status {
+    max-width: 100%;
+  }
+}
 @media (max-width: 540px) {
   .attribution-item summary {
     grid-template-columns: minmax(0, 1fr) 16px;

@@ -72,10 +72,18 @@ export function nextUndecided(findings, id, decisions) {
   return order.find(finding => !decisions.has(finding.id));
 }
 
-export function decisionSummary(decision, wasViewed) {
-  if (!decision) return [`处理结论：待判定${wasViewed ? '（曾标为已审阅）' : ''}`];
-  const lines = [`处理结论：${reviewOutcomes[decision.outcome]}`];
-  if (decision.note) lines.push(`审阅备注：${decision.note}`);
+export function translate(messages, message, values = {}) {
+  const template = messages && Object.hasOwn(messages, message) ? messages[message] : message;
+  return template.replace(/\{(\w+)\}/g,
+    (token, key) => Object.hasOwn(values, key) ? String(values[key]) : token);
+}
+
+const defaultCopy = (message, values) => translate(null, message, values);
+
+export function decisionSummary(decision, wasViewed, copy = defaultCopy) {
+  if (!decision) return [copy(wasViewed ? '处理结论：待判定（曾标为已审阅）' : '处理结论：待判定')];
+  const lines = [copy('处理结论：{value}', { value: copy(reviewOutcomes[decision.outcome]) })];
+  if (decision.note) lines.push(copy('审阅备注：{value}', { value: decision.note }));
   return lines;
 }
 
@@ -85,13 +93,15 @@ export function readReviewed(values, findings) {
   return new Set(values.filter(id => validIds.has(id)));
 }
 
-export function evidenceSummary(finding) {
-  const lines = finding.evidence.map(evidence => `第 ${evidence.page} 页：${evidence.quote || '参见关联原文块'}`);
+export function evidenceSummary(finding, copy = defaultCopy) {
+  const lines = finding.evidence.map(evidence => copy('第 {page} 页：{value}', {
+    page: evidence.page, value: evidence.quote || copy('参见关联原文块'),
+  }));
   if (finding.absence) {
     const { basis, coverage, searched } = finding.absence;
-    lines.push(`缺失依据：${basis}`, `历史检索：${coverage}，${searched} 个原文块`);
+    lines.push(copy('缺失依据：{value}', { value: basis }), copy('历史检索：{coverage}，{count} 个原文块', { coverage, count: searched }));
   }
-  if (finding.rules.length) lines.push(`规则来源：${finding.rules.join('、')}`);
+  if (finding.rules.length) lines.push(copy('规则来源：{value}', { value: finding.rules.join(', ') }));
   return lines;
 }
 
@@ -101,20 +111,20 @@ export function findingLabel(finding) {
   return finding.level;
 }
 
-export function buildReviewSummary(sample, decisions, previouslyViewed) {
+export function buildReviewSummary(sample, decisions, previouslyViewed, copy = defaultCopy) {
   const stats = counts(sample.findings);
   const lines = [
-    `知诺 · ${sample.name} · 演示审阅摘要`,
+    `${copy('知诺')} · ${sample.name} · ${copy('演示审阅摘要')}`,
     sample.version,
-    '买方视角 · 脱敏样本 · 历史结果',
-    `重大风险 ${stats.major} 项 · 一般风险 ${stats.general} 项 · 待复核 ${stats.review} 项 · 建议 ${stats.advice} 项`,
-    `人工已判定 ${decisions.size} / ${stats.all} 项`,
+    copy('买方视角 · 脱敏样本 · 历史结果'),
+    copy('重大风险 {major} 项 · 一般风险 {general} 项 · 待复核 {review} 项 · 建议 {advice} 项', stats),
+    copy('人工已判定 {n} / {total} 项', { n: decisions.size, total: stats.all }),
     '',
   ];
   for (const finding of sample.findings) {
-    lines.push(`${finding.id} [${findingLabel(finding)}] ${finding.title}`, finding.analysis, ...evidenceSummary(finding));
-    if (finding.suggestion) lines.push('处理建议：' + finding.suggestion);
-    lines.push(...decisionSummary(decisions.get(finding.id), previouslyViewed.has(finding.id)), '');
+    lines.push(`${finding.id} [${copy(findingLabel(finding))}] ${finding.title}`, finding.analysis, ...evidenceSummary(finding, copy));
+    if (finding.suggestion) lines.push(copy('处理建议：{value}', { value: finding.suggestion }));
+    lines.push(...decisionSummary(decisions.get(finding.id), previouslyViewed.has(finding.id), copy), '');
   }
   return lines.join('\n');
 }

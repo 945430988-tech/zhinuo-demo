@@ -641,3 +641,33 @@ html[lang=en] .result-heading {
     right: -24px;
   }
 }
+.sample-info .sample-provenance {
+  width: fit-content;
+  margin: 8px 0 0;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #edf2ff;
+  color: #234696;
+  font-weight: 600;
+}
+
+.example-disclosure {
+  flex-shrink: 0;
+  padding: 8px 26px;
+  border-bottom: 1px solid #dfe7fa;
+  background: #eef3ff;
+  color: #28457b;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.paper [lang=en] p {
+  font-family: Georgia, serif;
+  line-height: 1.7;
+}
+
+@media (max-width: 720px) {
+  .example-disclosure {
+    padding-inline: 16px;
+  }
+}

@@ -3,8 +3,8 @@ import {
   readReviewed, readDecisions, reviewOutcomes, needsReviewNote, maxNoteLength, reviewError,
   nextUndecided, buildReviewSummary,
   evaluationMetrics, resolveCaseEvidence,
-  translate,
-} from './demo-model.js?v=9';
+  translate, isIllustrative,
+} from './demo-model.js?v=10';
 const $=s=>document.querySelector(s),app=$('#app');
 const isEnglish = new URLSearchParams(location.search).get('lang') === 'en';
 let english;
@@ -36,6 +36,10 @@ function localizedSample(sample) {
       ...(finding.absence ? { absence: { ...finding.absence, basis: t(finding.absence.basis) } } : {}),
     })),
   };
+}
+
+function sourceLanguage() {
+  return data.sourceLanguage === 'en' ? 'en' : 'zh-CN';
 }
 
 function languageUrl() {
@@ -88,7 +92,7 @@ const sessionDecisions = new Map();
 let evaluationRequest;
 
 function loadEvaluation() {
-  evaluationRequest ??= fetch('./demo-data/evaluation.json?v=8').then(response => {
+  evaluationRequest ??= fetch('./demo-data/evaluation.json?v=10').then(response => {
     if (!response.ok) throw new Error('评测摘要无法读取');
     return response.json();
   }).catch(error => {
@@ -141,8 +145,8 @@ function shell(content) {
     </div>
     <dialog id="about-dialog">
       <div class="dialog-head"><h2>${t("关于此演示")}</h2><button class="icon-button" data-action="close-dialog" aria-label="${t("关闭")}">×</button></div>
-      <p>${t("审阅工作台使用两份脱敏合同和已有审核结果。流程播放用于展示审核步骤，原文按脱敏文本排版并保留页码。")}</p>
-      <p>${t("处理结论和备注按样本保存在当前浏览器，导出摘要时一并记录。风险等级和原文证据来自历史结果。")}</p>
+      <p>${t("两份中文脱敏合同使用已保存的审核结果。英文样本是虚构合同，带预置发现，用于展示原文定位和人工审阅。评测数据来自中文样本。")}</p>
+      <p>${t("处理结论和备注按样本保存在当前浏览器，导出摘要时一并记录。")}</p>
       ${data ? `<p class="version-note">${t('结果来源')} · ${h(data.version)}</p>` : ''}
       <button class="primary" data-action="close-dialog">${t("我知道了")}</button>
     </dialog>`;
@@ -176,15 +180,17 @@ function caseLink(text, section = 'case') {
 
 function sampleCard(sample) {
   const riskCount = sample.counts.major + sample.counts.general;
+  const example = isIllustrative(sample);
   return `<article class="sample-card">
     <div class="sample-icon">${icon('file')}</div>
     <div class="sample-info">
       <h3>${h(t(sample.name))}</h3><p>${h(t(sample.subtitle))}</p>
       <p class="sample-facts">${t('{pages} 页 · {major} 项重大 · {general} 项一般', { pages: sample.pages, ...sample.counts })}</p>
+      ${example ? `<p class="sample-provenance">${t('英文样本 · 预置发现')}</p>` : ''}
     </div>
     <div class="sample-actions">
       <a class="primary small" href="${h(sampleUrl(sample.id))}" data-open="${h(sample.id)}">${t('查看 {count} 项风险', { count: riskCount })} ${icon('arrow')}</a>
-      <button class="text-button" data-start="${h(sample.id)}">${t("播放审核流程")}</button>
+      ${example ? '' : `<button class="text-button" data-start="${h(sample.id)}">${t("播放审核流程")}</button>`}
     </div>
   </article>`;
 }
@@ -196,6 +202,8 @@ function home({ updateUrl = true, focus = false } = {}) {
   view = 'home';
   data = null;
   document.title = t("知诺 · 合同审核工作台");
+  const savedSamples = catalog.filter(sample => !isIllustrative(sample));
+  const visibleSamples = isEnglish ? [...catalog.filter(isIllustrative), ...savedSamples] : savedSamples;
   shell(`<div class="home-content">
     <section class="welcome home-welcome">
       <div><h1>${t("智能合同审核工作台")}</h1>
@@ -204,7 +212,7 @@ function home({ updateUrl = true, focus = false } = {}) {
     </section>
     <section id="samples" class="sample-panel" aria-labelledby="sample-heading">
       <div class="section-heading"><h2 id="sample-heading">${t("演示合同")}</h2><span class="perspective-choice">${t("买方视角（甲方）")}</span></div>
-      <div class="sample-list">${catalog.map(sampleCard).join('')}</div>
+      <div class="sample-list">${visibleSamples.map(sampleCard).join('')}</div>
       <p id="sample-status" class="sample-load-status" role="status"></p>
     </section>
     <details class="local-preview">
@@ -558,17 +566,19 @@ function showResults() {
   view = 'results';
   document.title = data.name + ' · ' + t('知诺');
   const stats = counts(data.findings);
+  const example = isIllustrative(data);
   const filters = [['all', t("全部"), stats.all], ...categories.map(([key, , short]) => [key, short, stats[key]])];
   shell(`<div class="result-heading">
     <div class="contract-heading">
       <button class="icon-button back-link" data-action="home" aria-label="${t("返回样本列表")}" title="${t("返回样本列表")}">←</button>
-      <div><h1>${h(data.name)}</h1><p>${t('{pages} 页 · 买方视角 · 脱敏样本', data)}</p></div>
+      <div><h1>${h(data.name)}</h1><p>${t(example ? '{pages} 页 · 买方视角 · 英文样本' : '{pages} 页 · 买方视角 · 脱敏样本', data)}</p></div>
     </div>
     <div class="result-actions">
       ${data.id === 'bs007' ? caseLink(t("查看修复前后")) : ''}
       <button class="secondary" data-action="export" aria-label="${t("导出演示摘要")}" title="${t("导出演示摘要")}">${icon('download')}<span>${t("导出摘要")}</span></button>
     </div>
   </div>
+  ${example ? `<div class="example-disclosure">${t('虚构英文合同 · 预置审阅发现。评测成绩来自中文样本。')}</div>` : ''}
   <div class="mobile-switch" role="group" aria-label="${t("审阅面板")}">
     <button data-pane="findings" aria-controls="findings-pane">${t("审核发现")}</button>
     <button data-pane="document" aria-controls="document-pane">${t("合同原文")}</button>
@@ -576,7 +586,7 @@ function showResults() {
   <section class="review-workspace">
     <section class="document-pane" id="document-pane" aria-label="${t("合同原文")}">
       <div class="document-toolbar">
-        <h2>${t("合同原文")}</h2><span class="document-type">${t("脱敏文本")}</span>
+        <h2>${t("合同原文")}</h2><span class="document-type">${t(sourceLanguage() === 'en' ? "英文原文" : "脱敏文本")}</span>
         <div class="page-controls">
           <button class="icon-button" data-action="prev" aria-label="${t("上一页")}">‹</button>
           <label><select id="page-select" aria-label="${t("选择合同页码")}">${Array.from({ length: data.pages }, (_, index) => `<option>${index + 1}</option>`).join('')}</select> / ${data.pages}</label>
@@ -693,7 +703,7 @@ function findingDetail(finding) {
   const quotes = finding.evidence.map((evidence, index) => `<button class="evidence-quote"
       data-evidence="${index}" aria-pressed="${index === activeEvidence}">
     <span>${icon('link')}<b class="evidence-caption">${evidenceCaption(evidence.page, index === activeEvidence)}</b></span>
-    <q${evidence.quote ? ' lang="zh-CN"' : ''}>${h(evidence.quote || t("参见关联原文块"))}</q>
+    <q${evidence.quote ? ` lang="${sourceLanguage()}"` : ''}>${h(evidence.quote || t("参见关联原文块"))}</q>
   </button>`).join('');
   const absence = finding.absence;
   const proof = absence
@@ -705,9 +715,9 @@ function findingDetail(finding) {
     ${quotes ? `<div class="detail-label">${t("原文证据")} <span>${t('{count} 处', { count: finding.evidence.length })}</span></div>${quotes}` :
       `<div class="missing-proof">${proof}<button class="text-button" data-action="browse">${t("浏览合同全文")}</button></div>`}
     ${finding.suggestion ? `<div class="suggestion"><strong>${t("处理建议")}</strong><p>${h(finding.suggestion)}</p></div>` : ''}
-    <details class="rule-disclosure"><summary>${t("审查规则")} <span>${t('{count} 项来源', { count: finding.rules.length })}</span></summary>
+    ${isIllustrative(data) && !finding.rules.length ? '' : `<details class="rule-disclosure"><summary>${t("审查规则")} <span>${t('{count} 项来源', { count: finding.rules.length })}</span></summary>
       <div class="rule-list">${finding.rules.map(rule => `<code>${h(rule)}</code>`).join('') || `<span>${t("历史审核说明")}</span>`}</div>
-    </details>
+    </details>`}
     ${reviewForm(finding.id)}
   </div>`;
 }
@@ -763,7 +773,7 @@ function renderDocument({ focusLayout, resetScroll = false } = {}) {
   $('[data-action="next"]').disabled = page >= data.pages;
   const rows = data.layouts.filter(layout => layout.page === page);
   pane.innerHTML = `<div class="paper"><header class="paper-header">
-    <span>${t("合同原文 / 脱敏副本")}</span><span>${String(page).padStart(2, '0')}</span></header>
+    <span>${t(isIllustrative(data) ? "合同原文 / 虚构样本" : "合同原文 / 脱敏副本")}</span><span>${String(page).padStart(2, '0')}</span></header>
     ${rows.map(layout => {
       const count = data.findings.filter(item => item.evidence.some(evidence => evidence.layout === layout.id)).length;
       const active = (caseEvidence?.layout ?? finding?.evidence[activeEvidence]?.layout) === layout.id;
@@ -771,10 +781,10 @@ function renderDocument({ focusLayout, resetScroll = false } = {}) {
         .map(evidence => evidence.quote) ?? [];
       if (caseEvidence?.layout === layout.id) quotes.push(caseEvidence.quote);
       const content = layout.text.trim().startsWith('|') ? renderTable(layout.text, quotes) :
-        `<p class="${/^第.{1,5}条/.test(layout.text) ? 'clause-heading' : ''}">${highlight(layout.text, quotes)}</p>`;
+        `<p class="${layout.type === 'heading' || /^第.{1,5}条/.test(layout.text) ? 'clause-heading' : ''}">${highlight(layout.text, quotes)}</p>`;
       return `<div class="text-block ${active ? 'linked' : ''}" id="layout-${h(layout.id)}">
         ${count ? `<button class="block-indicator" data-layout="${h(layout.id)}" aria-label="${t('查看此段关联的 {count} 项审核发现', { count })}">${count}</button>` : ''}
-        <div lang="zh-CN">${content}</div>
+        <div lang="${sourceLanguage()}">${content}</div>
       </div>`;
     }).join('')}
     <footer class="paper-footer">${h(data.name)} · ${page} / ${data.pages}</footer></div>`;
@@ -1043,12 +1053,12 @@ document.addEventListener('drop', event => event.preventDefault());
 try {
   document.documentElement.lang = isEnglish ? 'en' : 'zh-CN';
   if (isEnglish) {
-    const translation = await fetch('./demo-data/en.json?v=9');
+    const translation = await fetch('./demo-data/en.json?v=10');
     if (!translation.ok) throw new Error('English copy unavailable');
     english = await translation.json();
     $('.skip-link').textContent = t('跳至主要内容');
   }
-  const response = await fetch('./demo-data/catalog.json');
+  const response = await fetch('./demo-data/catalog.json?v=10');
   if (!response.ok) throw new Error('样本目录无法读取');
   catalog = await response.json();
   window.addEventListener('popstate', renderFromUrl);

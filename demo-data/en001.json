@@ -1,0 +1,155 @@
+{
+  "id": "en001",
+  "name": "Equipment Purchase Agreement",
+  "subtitle": "A fictional buyer-side review of workshop equipment",
+  "pages": 2,
+  "perspective": "买方",
+  "mode": "illustrative-demo",
+  "sourceLanguage": "en",
+  "version": "虚构英文合同 · 预置审阅发现",
+  "layouts": [
+    {
+      "id": "L001",
+      "page": 1,
+      "type": "heading",
+      "text": "Equipment Purchase Agreement"
+    },
+    {
+      "id": "L002",
+      "page": 1,
+      "type": "text",
+      "text": "The Example Buyer and Example Supplier agree to the following terms for the purchase of workshop equipment."
+    },
+    {
+      "id": "L003",
+      "page": 1,
+      "type": "heading",
+      "text": "1. Equipment and delivery"
+    },
+    {
+      "id": "L004",
+      "page": 1,
+      "type": "text",
+      "text": "The Supplier will deliver two refurbished packaging machines and their operating manuals to the workshop designated by the Buyer. The parties will confirm a delivery date by email."
+    },
+    {
+      "id": "L005",
+      "page": 1,
+      "type": "heading",
+      "text": "2. Receipt and acceptance"
+    },
+    {
+      "id": "L006",
+      "page": 1,
+      "type": "text",
+      "text": "The Buyer will sign a delivery receipt when the equipment arrives. Signing that receipt constitutes final acceptance of the equipment, even if the Buyer has not completed operational testing."
+    },
+    {
+      "id": "L007",
+      "page": 1,
+      "type": "heading",
+      "text": "3. Price and payment"
+    },
+    {
+      "id": "L008",
+      "page": 1,
+      "type": "text",
+      "text": "The price for the two machines and standard delivery is USD 12,000. The Buyer must pay the full invoice no later than the delivery date. Payment is due regardless of whether operational testing has been completed."
+    },
+    {
+      "id": "L009",
+      "page": 2,
+      "type": "heading",
+      "text": "4. Condition of equipment"
+    },
+    {
+      "id": "L010",
+      "page": 2,
+      "type": "text",
+      "text": "The equipment is supplied in its current condition. The Supplier does not warrant its operating performance or suitability for the Buyer's intended use."
+    },
+    {
+      "id": "L011",
+      "page": 2,
+      "type": "heading",
+      "text": "5. Title and transit damage"
+    },
+    {
+      "id": "L012",
+      "page": 2,
+      "type": "text",
+      "text": "The Supplier warrants that it can transfer title free of liens. It bears the risk of transit damage until the equipment arrives at the Buyer's workshop."
+    },
+    {
+      "id": "L013",
+      "page": 2,
+      "type": "heading",
+      "text": "6. Amendments"
+    },
+    {
+      "id": "L014",
+      "page": 2,
+      "type": "text",
+      "text": "Any amendment must be recorded in writing and approved by both parties."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "risk",
+      "level": "重大风险",
+      "category": "验收条款",
+      "title": "Receipt is treated as final acceptance",
+      "analysis": "The delivery receipt confirms final acceptance before operational testing may be complete. The buyer may have less room to raise issues found during testing.",
+      "suggestion": "Use the delivery receipt only to confirm arrival. Require a separate written acceptance after agreed functional checks.",
+      "rules": [],
+      "evidence": [
+        {
+          "layout": "L006",
+          "page": 1,
+          "quote": "Signing that receipt constitutes final acceptance of the equipment, even if the Buyer has not completed operational testing.",
+          "exact": true
+        }
+      ],
+      "absence": null
+    },
+    {
+      "id": "F02",
+      "kind": "risk",
+      "level": "一般风险",
+      "category": "价款与结算条款",
+      "title": "Full payment is due by delivery",
+      "analysis": "The full price is due on or before delivery. Operational testing does not postpone payment, so the buyer could pay before confirming that the machines work.",
+      "suggestion": "Make the balance payable after successful operational testing and receipt of the agreed invoice.",
+      "rules": [],
+      "evidence": [
+        {
+          "layout": "L008",
+          "page": 1,
+          "quote": "The Buyer must pay the full invoice no later than the delivery date. Payment is due regardless of whether operational testing has been completed.",
+          "exact": true
+        }
+      ],
+      "absence": null
+    },
+    {
+      "id": "F03",
+      "kind": "risk",
+      "level": "一般风险",
+      "category": "售后维保条款",
+      "title": "Operating performance is not warranted",
+      "analysis": "The condition clause disclaims operating performance and suitability. The separate warranty of title does not give the buyer a remedy for a performance defect.",
+      "suggestion": "Agree on minimum operating specifications and a repair or replacement remedy for specified defects.",
+      "rules": [],
+      "evidence": [
+        {
+          "layout": "L010",
+          "page": 2,
+          "quote": "The Supplier does not warrant its operating performance or suitability for the Buyer's intended use.",
+          "exact": true
+        }
+      ],
+      "absence": null
+    }
+  ]
+}

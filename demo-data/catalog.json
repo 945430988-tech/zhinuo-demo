@@ -32,5 +32,20 @@
       "review": 0,
       "advice": 7
     }
+  },
+  {
+    "id": "en001",
+    "name": "Equipment Purchase Agreement",
+    "subtitle": "A fictional buyer-side review of workshop equipment",
+    "pages": 2,
+    "perspective": "买方",
+    "mode": "illustrative-demo",
+    "sourceLanguage": "en",
+    "counts": {
+      "major": 1,
+      "general": 2,
+      "review": 0,
+      "advice": 0
+    }
   }
 ]

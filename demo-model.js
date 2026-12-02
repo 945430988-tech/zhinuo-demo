@@ -111,12 +111,16 @@ export function findingLabel(finding) {
   return finding.level;
 }
 
+export function isIllustrative(sample) {
+  return sample.mode === 'illustrative-demo';
+}
+
 export function buildReviewSummary(sample, decisions, previouslyViewed, copy = defaultCopy) {
   const stats = counts(sample.findings);
   const lines = [
     `${copy('知诺')} · ${sample.name} · ${copy('演示审阅摘要')}`,
     sample.version,
-    copy('买方视角 · 脱敏样本 · 历史结果'),
+    copy(isIllustrative(sample) ? '买方视角 · 虚构英文合同 · 预置发现' : '买方视角 · 脱敏样本 · 历史结果'),
     copy('重大风险 {major} 项 · 一般风险 {general} 项 · 待复核 {review} 项 · 建议 {advice} 项', stats),
     copy('人工已判定 {n} / {total} 项', { n: decisions.size, total: stats.all }),
     '',

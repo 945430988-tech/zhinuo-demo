@@ -3,8 +3,8 @@ import {
   readReviewed, readDecisions, reviewOutcomes, needsReviewNote, maxNoteLength, reviewError,
   nextUndecided, buildReviewSummary,
   evaluationMetrics, resolveCaseEvidence,
-  translate, isIllustrative,
-} from './demo-model.js?v=10';
+  translate, isIllustrative, resolveFieldEvidence,
+} from './demo-model.js?v=11';
 const $=s=>document.querySelector(s),app=$('#app');
 const isEnglish = new URLSearchParams(location.search).get('lang') === 'en';
 let english;
@@ -52,6 +52,7 @@ const icons={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',file:'
 const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]||icons.file}"/></svg>`;
 const legacyStorageKey = 'zhinuo-demo.reviewed.v1';
 const storageKey = 'zhinuo-demo.decisions.v1';
+const fieldStorageKey = 'zhinuo-demo.field-checks.v1';
 const caseAnchors = new Map([
   ['case', 'bs007-case'], ['missed', 'bs005-case'], ['dedup', 'bs010-case'], ['payment', 'bs005-payment-case'],
 ]);
@@ -61,7 +62,7 @@ const stages = [
   ['整理字段与条款', '展示字段抽取与 17 类条款分类流程'],
   ['关联审查依据', '读取风险对应的原文证据'],
   ['整理审核结果', '区分重大、一般、待复核与建议'],
-  ['打开审阅工作台', '查看风险并定位原文'],
+  ['打开审阅工作台', '核对字段，再审阅风险'],
 ];
 const categories = [
   ['major', '重大风险', '重大'], ['general', '一般风险', '一般'],
@@ -74,6 +75,9 @@ let view = 'home';
 let selected = null;
 let activeEvidence = null;
 let caseEvidence = null;
+let reviewStep = 'fields';
+let activeField = null;
+let checkedFields = new Set();
 let relatedLayout = null;
 let filter = 'all';
 let query = '';
@@ -179,7 +183,6 @@ function caseLink(text, section = 'case') {
 }
 
 function sampleCard(sample) {
-  const riskCount = sample.counts.major + sample.counts.general;
   const example = isIllustrative(sample);
   return `<article class="sample-card">
     <div class="sample-icon">${icon('file')}</div>
@@ -189,7 +192,7 @@ function sampleCard(sample) {
       ${example ? `<p class="sample-provenance">${t('英文样本 · 预置发现')}</p>` : ''}
     </div>
     <div class="sample-actions">
-      <a class="primary small" href="${h(sampleUrl(sample.id))}" data-open="${h(sample.id)}">${t('查看 {count} 项风险', { count: riskCount })} ${icon('arrow')}</a>
+      <a class="primary small" href="${h(sampleUrl(sample.id))}" data-open="${h(sample.id)}">${t('打开审阅')} ${icon('arrow')}</a>
       ${example ? '' : `<button class="text-button" data-start="${h(sample.id)}">${t("播放审核流程")}</button>`}
     </div>
   </article>`;
@@ -478,7 +481,7 @@ async function loadSample(id, play, updateUrl = true, layoutId = null) {
   let evidence;
   try {
     const [response, report] = await Promise.all([
-      fetch(`./demo-data/${id}.json`),
+      fetch(`./demo-data/${id}.json?v=11`),
       layoutId ? loadEvaluation().catch(() => null) : null,
     ]);
     if (!response.ok) throw new Error('样本无法读取');
@@ -496,6 +499,9 @@ async function loadSample(id, play, updateUrl = true, layoutId = null) {
 
   data = localizedSample(loaded);
   caseEvidence = evidence;
+  reviewStep = caseEvidence || !data.fields?.length ? 'risks' : 'fields';
+  activeField = null;
+  checkedFields = readReviewed(readStorage(fieldStorageKey)[id], data.fields ?? []);
   decisions = readDecisions(readStorage(storageKey)[id], data.findings);
   for (const [findingId, record] of sessionDecisions.get(id) ?? []) decisions.set(findingId, record);
   previouslyViewed = readReviewed(readStorage(legacyStorageKey)[id], data.findings);
@@ -510,7 +516,7 @@ async function loadSample(id, play, updateUrl = true, layoutId = null) {
   const first = data.findings.find(finding => !decisions.has(finding.id)) ?? data.findings[0];
   selected = caseEvidence ? null : first?.id ?? null;
   activeEvidence = !caseEvidence && first?.evidence.length ? 0 : null;
-  page = caseEvidence?.page ?? first?.evidence[0]?.page ?? 1;
+  page = caseEvidence?.page ?? (reviewStep === 'risks' ? first?.evidence[0]?.page : null) ?? 1;
   if (play) {
     view = 'progress';
     progress = 0;
@@ -567,6 +573,7 @@ function showResults() {
   document.title = data.name + ' · ' + t('知诺');
   const stats = counts(data.findings);
   const example = isIllustrative(data);
+  const hasFields = Boolean(data.fields?.length);
   const filters = [['all', t("全部"), stats.all], ...categories.map(([key, , short]) => [key, short, stats[key]])];
   shell(`<div class="result-heading">
     <div class="contract-heading">
@@ -579,6 +586,10 @@ function showResults() {
     </div>
   </div>
   ${example ? `<div class="example-disclosure">${t('虚构英文合同 · 预置审阅发现。评测成绩来自中文样本。')}</div>` : ''}
+  ${hasFields ? `<nav class="review-steps" aria-label="${t('审阅步骤')}">
+    <button data-step="fields" aria-controls="fields-pane">${t('核对合同信息')}</button>
+    <button data-step="risks" aria-controls="findings-pane">${t('审阅风险')}</button>
+  </nav>` : ''}
   <div class="mobile-switch" role="group" aria-label="${t("审阅面板")}">
     <button data-pane="findings" aria-controls="findings-pane">${t("审核发现")}</button>
     <button data-pane="document" aria-controls="document-pane">${t("合同原文")}</button>
@@ -599,8 +610,9 @@ function showResults() {
       <div class="document-scroll" id="document-scroll"></div>
       <div class="document-footer">${icon('link')} ${t('点击段落旁数字查看关联发现')}</div>
     </section>
+    ${hasFields ? renderFieldPanel() : ''}
     <section class="findings-pane" id="findings-pane" aria-label="${t("审核发现")}">
-      <div class="pane-heading"><h2>${t("审核发现")} <span class="count-bubble">${stats.all}</span></h2><span id="confirmation-count" role="status"></span></div>
+      <div class="pane-heading"><h2 id="findings-heading" tabindex="-1">${t("审核发现")} <span class="count-bubble">${stats.all}</span></h2><span id="confirmation-count" role="status"></span></div>
       <div class="summary-strip">${categories.map(([key, title]) => `
         <button class="summary-cell ${key}" data-filter="${key}"><strong>${stats[key]}</strong><span><i class="severity-dot"></i>${t(title)}</span></button>`).join('')}</div>
       <div id="findings-controls">
@@ -634,10 +646,83 @@ function showResults() {
     outcomeFilter = event.target.value;
     refreshFindings();
   };
+  updateReviewStep();
   showPane(mobilePane, false);
   renderFindings();
-  renderDocument({ focusLayout: caseEvidence?.layout ?? selectedFinding()?.evidence[activeEvidence]?.layout });
+  renderDocument({ focusLayout: currentSource()?.layout });
   $('#main').focus({ preventScroll: true });
+}
+
+function renderFieldPanel() {
+  const description = isIllustrative(data) ? '预置字段来自虚构英文样本。' : '字段根据保存结果及脱敏原文整理。';
+  return `<section class="findings-pane fields-pane" id="fields-pane" aria-labelledby="fields-heading">
+    <div class="pane-heading">
+      <h2 id="fields-heading" tabindex="-1">${t('合同信息')}</h2>
+      <span id="field-check-count" role="status">${fieldCheckCount()}</span>
+    </div>
+    <p class="field-intro">${t(description)} ${t('点击页码核对原文。')}</p>
+    <dl class="field-list">${data.fields.map(field => {
+      const evidence = resolveFieldEvidence(data, field.id);
+      const label = t(field.label);
+      const value = (isEnglish ? field.valueEn ?? field.value : field.value) ?? t('未填写');
+      return `<div class="extracted-field">
+        <dt>${h(label)}</dt>
+        <dd>${h(value)}${field.note ? `<span class="field-note">${h(t(field.note))}</span>` : ''}</dd>
+        <dd class="field-actions">
+          ${evidence ? `<button class="text-button field-source" data-field-source="${h(field.id)}" aria-pressed="false"
+            aria-label="${h(t('定位 {label} 原文 · 第 {page} 页', { label, page: evidence.page }))}">${icon('link')} ${t('第 {page} 页', evidence)}</button>` : ''}
+          <label class="field-check"><input type="checkbox" data-field-check="${h(field.id)}"
+            aria-label="${h(t('标记已核对：{label}', { label }))}"${checkedFields.has(field.id) ? ' checked' : ''}> ${t('已核对')}</label>
+        </dd>
+      </div>`;
+    }).join('')}</dl>
+    <div class="fields-footer"><button class="primary" data-step="risks">${t('继续查看风险')} ${icon('arrow')}</button></div>
+  </section>`;
+}
+
+function fieldCheckCount() {
+  return t('已核对 {n} / {total}', { n: checkedFields.size, total: data.fields.length });
+}
+
+function currentSource() {
+  if (caseEvidence) return caseEvidence;
+  return reviewStep === 'fields' ? resolveFieldEvidence(data, activeField) : selectedFinding()?.evidence[activeEvidence];
+}
+
+function updateReviewStep() {
+  const fieldsPane = $('#fields-pane');
+  const showingFields = reviewStep === 'fields';
+  if (fieldsPane) fieldsPane.hidden = !showingFields;
+  $('#findings-pane').hidden = showingFields;
+  const mobile = $('.mobile-switch [data-pane="findings"]');
+  mobile.textContent = t(showingFields ? '合同信息' : '审核发现');
+  mobile.setAttribute('aria-controls', showingFields ? 'fields-pane' : 'findings-pane');
+  document.querySelectorAll('.review-steps [data-step]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.step === reviewStep));
+  });
+}
+
+function goToReviewStep(step) {
+  clearCaseEvidence();
+  reviewStep = step;
+  updateReviewStep();
+  showPane('findings', false);
+  const evidence = currentSource();
+  page = evidence?.page ?? 1;
+  renderDocument({ focusLayout: evidence?.layout, resetScroll: true });
+  $(step === 'fields' ? '#fields-heading' : '#findings-heading').focus({ preventScroll: true });
+}
+
+function openFieldSource(id) {
+  const evidence = resolveFieldEvidence(data, id);
+  if (!evidence) return;
+  activeField = id;
+  page = evidence.page;
+  showPane('document');
+  document.querySelectorAll('[data-field-source]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.fieldSource === id));
+  });
+  renderDocument({ focusLayout: evidence.layout });
 }
 
 function showPane(pane, focus = true) {
@@ -765,7 +850,8 @@ function renderTable(text, quotes) {
 }
 
 function renderDocument({ focusLayout, resetScroll = false } = {}) {
-  const finding = selectedFinding();
+  const source = currentSource();
+  const finding = reviewStep === 'risks' ? selectedFinding() : null;
   const pane = $('#document-scroll');
   const scroll = pane.scrollTop;
   $('#page-select').value = page;
@@ -776,10 +862,10 @@ function renderDocument({ focusLayout, resetScroll = false } = {}) {
     <span>${t(isIllustrative(data) ? "合同原文 / 虚构样本" : "合同原文 / 脱敏副本")}</span><span>${String(page).padStart(2, '0')}</span></header>
     ${rows.map(layout => {
       const count = data.findings.filter(item => item.evidence.some(evidence => evidence.layout === layout.id)).length;
-      const active = (caseEvidence?.layout ?? finding?.evidence[activeEvidence]?.layout) === layout.id;
+      const active = source?.layout === layout.id;
       const quotes = finding?.evidence.filter(evidence => evidence.layout === layout.id && evidence.exact)
         .map(evidence => evidence.quote) ?? [];
-      if (caseEvidence?.layout === layout.id) quotes.push(caseEvidence.quote);
+      if (active && (caseEvidence || reviewStep === 'fields')) quotes.push(source.quote);
       const content = layout.text.trim().startsWith('|') ? renderTable(layout.text, quotes) :
         `<p class="${layout.type === 'heading' || /^第.{1,5}条/.test(layout.text) ? 'clause-heading' : ''}">${highlight(layout.text, quotes)}</p>`;
       return `<div class="text-block ${active ? 'linked' : ''}" id="layout-${h(layout.id)}">
@@ -852,6 +938,8 @@ function openEvidence(index) {
 
 function openRelated(layout) {
   clearCaseEvidence();
+  reviewStep = 'risks';
+  updateReviewStep();
   relatedLayout = layout;
   const related = filteredFindings();
   const current = related.find(finding => finding.id === selected) ?? related[0];
@@ -963,9 +1051,11 @@ app.addEventListener('click', event => {
     return loadSample(action.open, false, true, action.caseLayout);
   }
   if (action.start) return loadSample(action.start, true);
+  if (action.step) return goToReviewStep(action.step);
+  if (action.fieldSource) return openFieldSource(action.fieldSource);
   if (action.pane) {
     showPane(action.pane);
-    if (action.pane === 'findings') revealFinding();
+    if (action.pane === 'findings' && reviewStep === 'risks') revealFinding();
     return;
   }
   if (action.filter) {
@@ -1015,6 +1105,24 @@ app.addEventListener('click', event => {
   }
 });
 
+app.addEventListener('change', event => {
+  const id = event.target.dataset.fieldCheck;
+  if (!id) return;
+  const store = readStorage(fieldStorageKey);
+  const latest = readReviewed(store[data.id], data.fields);
+  if (event.target.checked) latest.add(id);
+  else latest.delete(id);
+  try {
+    store[data.id] = [...latest];
+    localStorage.setItem(fieldStorageKey, JSON.stringify(store));
+    checkedFields = latest;
+    $('#field-check-count').textContent = fieldCheckCount();
+  } catch {
+    event.target.checked = checkedFields.has(id);
+    toast(t('浏览器未能保存字段核对状态。'));
+  }
+});
+
 app.addEventListener('input', event => {
   const form = event.target.closest('.review-form');
   if (!form) return;
@@ -1053,7 +1161,7 @@ document.addEventListener('drop', event => event.preventDefault());
 try {
   document.documentElement.lang = isEnglish ? 'en' : 'zh-CN';
   if (isEnglish) {
-    const translation = await fetch('./demo-data/en.json?v=10');
+    const translation = await fetch('./demo-data/en.json?v=11');
     if (!translation.ok) throw new Error('English copy unavailable');
     english = await translation.json();
     $('.skip-link').textContent = t('跳至主要内容');

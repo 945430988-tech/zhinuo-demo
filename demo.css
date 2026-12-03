@@ -666,7 +666,120 @@ html[lang=en] .result-heading {
   line-height: 1.7;
 }
 
+.review-steps {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 6px 26px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.review-steps button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #55647b;
+  font-size: 13px;
+  font-weight: 600;
+}
+.review-steps button:hover,
+.review-steps button[aria-pressed=true] {
+  background: #edf2ff;
+  color: var(--blue);
+}
+.review-workspace > .findings-pane[hidden] {
+  display: none;
+}
+.fields-pane .pane-heading {
+  flex-shrink: 0;
+}
+#field-check-count {
+  color: #64738a;
+  font-size: 12px;
+}
+.field-intro {
+  margin: 0;
+  padding: 0 20px 13px;
+  color: #617089;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.field-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  padding: 0 20px;
+}
+.extracted-field {
+  display: grid;
+  grid-template-columns: minmax(96px, 0.38fr) minmax(0, 1fr);
+  gap: 7px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.extracted-field dt {
+  color: #5b6678;
+}
+.extracted-field dd {
+  margin: 0;
+  color: #27344b;
+  overflow-wrap: anywhere;
+}
+.field-note {
+  display: block;
+  margin-top: 5px;
+  color: #78602d;
+  font-size: 12px;
+}
+.extracted-field .field-actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 13px;
+  align-items: center;
+}
+.field-source.text-button {
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.field-source[aria-pressed=true] {
+  background: #edf2ff;
+}
+.field-check {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: #56647a;
+  font-size: 12px;
+  cursor: pointer;
+}
+.field-check input {
+  margin: 0;
+  accent-color: var(--blue);
+}
+.fields-footer {
+  flex-shrink: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+.fields-footer .primary {
+  width: 100%;
+  justify-content: center;
+}
+
 @media (max-width: 720px) {
+  .review-steps {
+    padding-inline: 12px;
+  }
+  .review-steps button {
+    flex: 1;
+  }
   .example-disclosure {
     padding-inline: 16px;
   }

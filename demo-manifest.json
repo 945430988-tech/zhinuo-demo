@@ -6,22 +6,22 @@
     {
       "path": "index.html",
       "bytes": 455,
-      "sha256": "eabe7f814117fc5774cc184ba3da2c5ef55762ae66fd4b1514743fb556e183e6"
+      "sha256": "6af74c9eab23373b8440458a64fdf37bfd15359cad5fdb9aa681ebd80ca2b6b6"
     },
     {
       "path": "demo.css",
-      "bytes": 35712,
-      "sha256": "c4885422bbc3504e47e743e3b0271b25cea3f78105df766b0e1d3f66d80f6b79"
+      "bytes": 37692,
+      "sha256": "7d4c835e17cafb9187b4c521fe91f87f2f5bbfe85875f9692da88e7aed7bb853"
     },
     {
       "path": "demo.js",
-      "bytes": 50390,
-      "sha256": "d9c08ad4498a66e0d66aff662d8b0a9bd6b03b2a9a8a111f12a1b8765262f545"
+      "bytes": 55320,
+      "sha256": "12f92d86c30f79cc2ed5918eeb6c983b6ce2f8498ded8a4660fca09ea9ac02a4"
     },
     {
       "path": "demo-model.js",
-      "bytes": 7246,
-      "sha256": "442affa9acd1ee0adec72e781e916b22347f1f86baffecf563083bc0bddafa3d"
+      "bytes": 7585,
+      "sha256": "635e8935a7be6c0d4ab415804c47684efa5edaedf86be5414635e7f3b2f51217"
     },
     {
       "path": "demo-data/catalog.json",
@@ -30,13 +30,13 @@
     },
     {
       "path": "demo-data/bs007.json",
-      "bytes": 54509,
-      "sha256": "3274aa6e319401dbb5302866a5463ead961108aa741d8092e3ae4b2ccb38d0d4"
+      "bytes": 57698,
+      "sha256": "ddd7f7a1996fc6456843904d195c20869b72ea1de426d86769ada771eba0c643"
     },
     {
       "path": "demo-data/bs008.json",
-      "bytes": 38465,
-      "sha256": "01e77134ab1ab636efea172fcc0db9e8d31351c54983f999bd2fa7fc271bb959"
+      "bytes": 41639,
+      "sha256": "e49943cf2d0832ec024773485c989543ecf4a492838a8089c1ca0554074c8467"
     },
     {
       "path": "demo-data/evaluation.json",
@@ -45,13 +45,13 @@
     },
     {
       "path": "demo-data/en.json",
-      "bytes": 49405,
-      "sha256": "c4ec72b51b79407fbdde5f0e96e953372a3e37dab0f863237c67bc0df64a293b"
+      "bytes": 51376,
+      "sha256": "9435d0fe98b3e5fb96730de10d2a205c81748577fef0d3d272dbcd62e8ccd68a"
     },
     {
       "path": "demo-data/en001.json",
-      "bytes": 5208,
-      "sha256": "8ae0f6d9e3d97ccc1e3ee1776e0d3f389d6fc79c9d71a051144fe4e18d6c9489"
+      "bytes": 6781,
+      "sha256": "670f3cee5f4297460a165db3a1b0260b586cf707de76c03a57723814a57611fa"
     }
   ],
   "scan": {

@@ -115,6 +115,13 @@ export function isIllustrative(sample) {
   return sample.mode === 'illustrative-demo';
 }
 
+export function resolveFieldEvidence(sample, id) {
+  const evidence = sample.fields?.find(field => field.id === id)?.evidence;
+  if (!evidence?.quote) return null;
+  const layout = sample.layouts.find(row => row.id === evidence.layout);
+  return layout?.page === evidence.page && layout.text.includes(evidence.quote) ? evidence : null;
+}
+
 export function buildReviewSummary(sample, decisions, previouslyViewed, copy = defaultCopy) {
   const stats = counts(sample.findings);
   const lines = [

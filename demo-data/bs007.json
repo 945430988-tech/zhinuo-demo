@@ -1230,5 +1230,126 @@
       ],
       "absence": null
     }
+  ],
+  "fields": [
+    {
+      "id": "name",
+      "label": "合同名称",
+      "value": "采购协议",
+      "valueEn": "Procurement Agreement",
+      "evidence": {
+        "layout": "L003",
+        "page": 1,
+        "quote": "采购协议"
+      }
+    },
+    {
+      "id": "buyer",
+      "label": "买方（甲方）",
+      "value": "示例采购方有限公司",
+      "valueEn": "Example Buyer Co., Ltd.",
+      "evidence": {
+        "layout": "L005",
+        "page": 1,
+        "quote": "甲方（采购方）：示例采购方有限公司"
+      }
+    },
+    {
+      "id": "seller",
+      "label": "卖方（乙方）",
+      "value": "示例设备供应商有限公司",
+      "valueEn": "Example Equipment Supplier Co., Ltd.",
+      "evidence": {
+        "layout": "L006",
+        "page": 1,
+        "quote": "乙方（供应商）：示例设备供应商有限公司"
+      }
+    },
+    {
+      "id": "order",
+      "label": "订单编号",
+      "value": "DEMO-PURCHASE-002",
+      "evidence": {
+        "layout": "L007",
+        "page": 1,
+        "quote": "订单编号：DEMO-PURCHASE-002"
+      }
+    },
+    {
+      "id": "number",
+      "label": "合同编号",
+      "value": null,
+      "note": "合同编号栏留空。",
+      "evidence": {
+        "layout": "L007",
+        "page": 1,
+        "quote": "合同编号："
+      }
+    },
+    {
+      "id": "total_gross",
+      "label": "含税总价",
+      "value": "CNY 80,000.00",
+      "evidence": {
+        "layout": "L013",
+        "page": 1,
+        "quote": "（含税价）￥80000.00"
+      }
+    },
+    {
+      "id": "total_net",
+      "label": "不含税总价",
+      "value": "CNY 70,796.46",
+      "evidence": {
+        "layout": "L013",
+        "page": 1,
+        "quote": "（不含税价）￥70,796.46"
+      }
+    },
+    {
+      "id": "tax",
+      "label": "税率",
+      "value": "13%",
+      "evidence": {
+        "layout": "L013",
+        "page": 1,
+        "quote": "税率13%"
+      }
+    },
+    {
+      "id": "payment",
+      "label": "付款条件",
+      "value": "款到发货；提供全额增值税发票及到货签收单",
+      "valueEn": "Shipment after payment; full VAT invoice and signed delivery receipt required",
+      "evidence": {
+        "layout": "L051",
+        "page": 2,
+        "quote": "款到发货。乙方需提供全额增值税发票和到货签收单给甲方。"
+      }
+    },
+    {
+      "id": "warranty",
+      "label": "质保期",
+      "value": "投运日起 24 个月",
+      "valueEn": "24 months from entry into operation",
+      "note": "原文留有起算提示，需核对具体投运日期。",
+      "evidence": {
+        "layout": "L054",
+        "page": 2,
+        "quote": "产品的质保期应为投运之【注明开始计算的始点】日24个月"
+      }
+    },
+    {
+      "id": "signed",
+      "label": "签订日期",
+      "value": "甲方：2023.9.14；乙方：2023.9",
+      "valueEn": "Buyer: 2023.9.14; supplier: 2023.9",
+      "note": "乙方签订日期没有填写到日。",
+      "evidence": {
+        "layout": "L110",
+        "page": 4,
+        "quote": "签订日期：2023.9.14 | 签订日期：2023.9"
+      }
+    }
   ]
 }

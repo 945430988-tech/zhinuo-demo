@@ -927,5 +927,114 @@
       ],
       "absence": null
     }
+  ],
+  "fields": [
+    {
+      "id": "name",
+      "label": "合同名称",
+      "value": "销售合同",
+      "valueEn": "Sales Contract",
+      "evidence": {
+        "layout": "L004",
+        "page": 1,
+        "quote": "销售合同"
+      }
+    },
+    {
+      "id": "buyer",
+      "label": "买方（甲方）",
+      "value": "示例制造企业有限公司",
+      "valueEn": "Example Manufacturing Co., Ltd.",
+      "evidence": {
+        "layout": "L005",
+        "page": 1,
+        "quote": "买方（甲方）：示例制造企业有限公司"
+      }
+    },
+    {
+      "id": "seller",
+      "label": "卖方（乙方）",
+      "value": "示例设备供应商有限公司",
+      "valueEn": "Example Equipment Supplier Co., Ltd.",
+      "evidence": {
+        "layout": "L007",
+        "page": 1,
+        "quote": "卖方（乙方）：示例设备供应商有限公司"
+      }
+    },
+    {
+      "id": "order",
+      "label": "订单编号",
+      "value": "DEMO-SALES-001",
+      "evidence": {
+        "layout": "L006",
+        "page": 1,
+        "quote": "采购订单号：DEMO-SALES-001"
+      }
+    },
+    {
+      "id": "total_gross",
+      "label": "含税总价",
+      "value": "CNY 40,000.00",
+      "evidence": {
+        "layout": "L011",
+        "page": 1,
+        "quote": "合计人民币（大写）：肆万元整￥：40000.00"
+      }
+    },
+    {
+      "id": "tax",
+      "label": "税率",
+      "value": "13%",
+      "evidence": {
+        "layout": "L011",
+        "page": 1,
+        "quote": "税率13%"
+      }
+    },
+    {
+      "id": "payment",
+      "label": "付款条件",
+      "value": "款到发货；付款后 20 日内开具增值税专用发票",
+      "valueEn": "Shipment after payment; special VAT invoice within 20 days of payment",
+      "evidence": {
+        "layout": "L013",
+        "page": 1,
+        "quote": "款到发货。付款20日内乙方开具增值税专用发票。"
+      }
+    },
+    {
+      "id": "delivery",
+      "label": "交货时间",
+      "value": "收到买方款项后 40 天内",
+      "valueEn": "Within 40 days of receiving the buyer’s payment",
+      "evidence": {
+        "layout": "L015",
+        "page": 1,
+        "quote": "甲方款到后40天内交货"
+      }
+    },
+    {
+      "id": "warranty",
+      "label": "质保期",
+      "value": "交付并验收合格后 12 个月；发货后最多 16 个月，法定期限更长时从其规定",
+      "valueEn": "12 months from delivery and acceptance, capped at 16 months from shipment, subject to a longer statutory period",
+      "evidence": {
+        "layout": "L036",
+        "page": 2,
+        "quote": "质量保证期为设备交付并经验收合格之日起12个月（含本数），最长不超过发货之日起16个月（含本数）。国家法律、法规等规定的质量保证期长于上述质量保证期的，用国家法律、法规等规定。"
+      }
+    },
+    {
+      "id": "signed",
+      "label": "签订日期",
+      "value": null,
+      "note": "签署表中双方日期栏均留空。",
+      "evidence": {
+        "layout": "L057",
+        "page": 3,
+        "quote": "签订日期："
+      }
+    }
   ]
 }

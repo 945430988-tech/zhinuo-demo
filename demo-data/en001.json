@@ -151,5 +151,69 @@
       ],
       "absence": null
     }
+  ],
+  "fields": [
+    {
+      "id": "name",
+      "label": "合同名称",
+      "value": "Equipment Purchase Agreement",
+      "evidence": {
+        "layout": "L001",
+        "page": 1,
+        "quote": "Equipment Purchase Agreement"
+      }
+    },
+    {
+      "id": "buyer",
+      "label": "买方（甲方）",
+      "value": "The Example Buyer",
+      "evidence": {
+        "layout": "L002",
+        "page": 1,
+        "quote": "The Example Buyer"
+      }
+    },
+    {
+      "id": "seller",
+      "label": "卖方（乙方）",
+      "value": "Example Supplier",
+      "evidence": {
+        "layout": "L002",
+        "page": 1,
+        "quote": "Example Supplier"
+      }
+    },
+    {
+      "id": "total",
+      "label": "合同总价",
+      "value": "USD 12,000",
+      "evidence": {
+        "layout": "L008",
+        "page": 1,
+        "quote": "The price for the two machines and standard delivery is USD 12,000."
+      }
+    },
+    {
+      "id": "payment",
+      "label": "付款条件",
+      "value": "全款最迟于交货日支付",
+      "valueEn": "Full invoice due no later than delivery",
+      "evidence": {
+        "layout": "L008",
+        "page": 1,
+        "quote": "The Buyer must pay the full invoice no later than the delivery date."
+      }
+    },
+    {
+      "id": "delivery",
+      "label": "交货时间",
+      "value": "双方通过邮件确认",
+      "valueEn": "To be confirmed by email",
+      "evidence": {
+        "layout": "L004",
+        "page": 1,
+        "quote": "The parties will confirm a delivery date by email."
+      }
+    }
   ]
 }

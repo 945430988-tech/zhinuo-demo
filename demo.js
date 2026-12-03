@@ -4,7 +4,7 @@ import {
   nextUndecided, buildReviewSummary,
   evaluationMetrics, resolveCaseEvidence,
   translate, isIllustrative, resolveFieldEvidence, readFieldEdits, checkEditedFields, fieldReviewSnapshot,
-} from './demo-model.js?v=14';
+} from './demo-model.js?v=15';
 const $=s=>document.querySelector(s),app=$('#app');
 const isEnglish = new URLSearchParams(location.search).get('lang') === 'en';
 let english;
@@ -627,7 +627,7 @@ function showResults() {
           <label>${t('人工结论')}
             <select id="outcome-filter" aria-label="${t("按处理结论筛选")}">
               <option value="all">${t("全部结论")}</option><option value="undecided">${t("待判定")}</option>
-              ${Object.entries(reviewOutcomes).map(([value, title]) => `<option value="${value}">${t(title)}</option>`).join('')}
+              ${Object.entries(reviewOutcomes).map(([value, { label }]) => `<option value="${value}">${t(label)}</option>`).join('')}
             </select>
           </label>
           <span id="visible-count" role="status"></span>
@@ -822,6 +822,10 @@ function reviewState(id) {
   return decisions.has(id) ? t("已保存") : '';
 }
 
+function reviewNoteHint(outcome) {
+  return t(reviewOutcomes[outcome]?.noteHint ?? '先对照原文，再选择处理结论。');
+}
+
 function reviewForm(id) {
   const saved = decisions.get(id);
   const draft = drafts.get(id);
@@ -830,14 +834,15 @@ function reviewForm(id) {
     <div class="review-field"><label for="review-outcome">${t("处理结论")}</label>
       <select id="review-outcome" name="outcome" required>
         <option value="">${t("选择结论")}</option>
-        ${Object.entries(reviewOutcomes).map(([value, title]) => `<option value="${value}"${value === outcome ? ' selected' : ''}>${t(title)}</option>`).join('')}
+        ${Object.entries(reviewOutcomes).map(([value, { option }]) => `<option value="${value}"${value === outcome ? ' selected' : ''}>${t(option)}</option>`).join('')}
       </select>
     </div>
     <div class="review-field"><label for="review-note">${t("审阅备注")}</label>
       <textarea id="review-note" name="note" rows="3" maxlength="${maxNoteLength}" placeholder="${t("记录原因、修改要求或待补材料")}"
-        aria-describedby="review-note-hint"${needsReviewNote(outcome) ? ' required' : ''}>${h(note)}</textarea>
+        aria-describedby="review-note-hint"${needsReviewNote(outcome) ? ' required' : ''}>
+${h(note)}</textarea>
     </div>
-    <p id="review-note-hint" class="review-hint">${t("「待补证」和「判定不适用」需填写原因。")}</p>
+    <p id="review-note-hint" class="review-hint" aria-live="polite">${reviewNoteHint(outcome)}</p>
     <p class="review-error" role="alert" hidden></p>
     <div class="review-actions">
       <span class="review-state">${reviewState(id)}</span>
@@ -894,7 +899,7 @@ function renderFindings(visible = filteredFindings()) {
   $('#finding-list').innerHTML = visible.length ? visible.map(finding => {
     const expanded = finding.id === selected;
     const decision = decisions.get(finding.id);
-    const outcome = decision ? t(reviewOutcomes[decision.outcome]) : previouslyViewed.has(finding.id) ? t("已查看 · 待判定") : '';
+    const outcome = decision ? t(reviewOutcomes[decision.outcome].label) : previouslyViewed.has(finding.id) ? t("已查看 · 待判定") : '';
     return `<article class="finding-card ${tone(finding)} ${expanded ? 'selected' : ''}" id="finding-${h(finding.id)}">
       <button class="finding-title" data-select="${h(finding.id)}" aria-expanded="${expanded}">
         <div><div class="finding-tags"><span class="severity-label ${tone(finding)}">${h(t(findingLabel(finding)))}</span>
@@ -1211,6 +1216,7 @@ app.addEventListener('input', event => {
   if (record.outcome === (saved?.outcome ?? '') && record.note === (saved?.note ?? '')) drafts.delete(id);
   else drafts.set(id, record);
   form.elements.namedItem('note').required = needsReviewNote(record.outcome);
+  if (event.target.name === 'outcome') form.querySelector('#review-note-hint').textContent = reviewNoteHint(record.outcome);
   form.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute('aria-invalid'));
   form.querySelector('.review-error').hidden = true;
   form.querySelector('.review-state').textContent = reviewState(id);
@@ -1240,7 +1246,7 @@ document.addEventListener('drop', event => event.preventDefault());
 try {
   document.documentElement.lang = isEnglish ? 'en' : 'zh-CN';
   if (isEnglish) {
-    const translation = await fetch('./demo-data/en.json?v=14');
+    const translation = await fetch('./demo-data/en.json?v=15');
     if (!translation.ok) throw new Error('English copy unavailable');
     english = await translation.json();
     $('.skip-link').textContent = t('跳至主要内容');

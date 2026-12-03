@@ -21,10 +21,26 @@ export function uploadMessage(file){
 }
 
 export const reviewOutcomes = Object.freeze({
-  accepted: '接受风险',
-  revise: '要求修改',
-  evidence: '待补证',
-  inapplicable: '判定不适用',
+  accepted: {
+    label: '接受现状',
+    option: '接受现状 · 已核实，按当前版本继续',
+    noteHint: '可以记录接受现状的原因。',
+  },
+  revise: {
+    label: '要求修改',
+    option: '要求修改 · 已核实，需要改合同',
+    noteHint: '可以写明要改的条款和期望改法。',
+  },
+  evidence: {
+    label: '待补证',
+    option: '待补证 · 资料不足，暂缓判断',
+    noteHint: '请写明还需补充哪项原文或附件。',
+  },
+  inapplicable: {
+    label: '核实后排除',
+    option: '核实后排除 · 误报或规则不适用',
+    noteHint: '请写明排除依据，例如合同已约定，或该规则的触发条件不成立。',
+  },
 });
 
 export const maxNoteLength = 1000;
@@ -82,7 +98,7 @@ const defaultCopy = (message, values) => translate(null, message, values);
 
 export function decisionSummary(decision, wasViewed, copy = defaultCopy) {
   if (!decision) return [copy(wasViewed ? '处理结论：待判定（曾标为已审阅）' : '处理结论：待判定')];
-  const lines = [copy('处理结论：{value}', { value: copy(reviewOutcomes[decision.outcome]) })];
+  const lines = [copy('处理结论：{value}', { value: copy(reviewOutcomes[decision.outcome].label) })];
   if (decision.note) lines.push(copy('审阅备注：{value}', { value: decision.note }));
   return lines;
 }

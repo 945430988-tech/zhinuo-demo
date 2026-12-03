@@ -34,8 +34,8 @@ export const reviewOutcomes = Object.freeze({
     noteHint: '现有证据不足以作出结论。请列明需补充的文件或原文。',
   },
   inapplicable: {
-    label: '不予采纳',
-    noteHint: '经核验，该审查发现不成立或所引规则不适用。请写明依据。',
+    label: '风险不成立',
+    noteHint: '请填写判定依据。规则不适用时，请说明具体原因。',
   },
 });
 

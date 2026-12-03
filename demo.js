@@ -4,7 +4,7 @@ import {
   nextUndecided, buildReviewSummary,
   evaluationMetrics, resolveCaseEvidence,
   translate, isIllustrative, resolveFieldEvidence, readFieldEdits, checkEditedFields, fieldReviewSnapshot,
-} from './demo-model.js?v=16';
+} from './demo-model.js?v=17';
 const $=s=>document.querySelector(s),app=$('#app');
 const isEnglish = new URLSearchParams(location.search).get('lang') === 'en';
 let english;
@@ -1246,7 +1246,7 @@ document.addEventListener('drop', event => event.preventDefault());
 try {
   document.documentElement.lang = isEnglish ? 'en' : 'zh-CN';
   if (isEnglish) {
-    const translation = await fetch('./demo-data/en.json?v=16');
+    const translation = await fetch('./demo-data/en.json?v=17');
     if (!translation.ok) throw new Error('English copy unavailable');
     english = await translation.json();
     $('.skip-link').textContent = t('跳至主要内容');

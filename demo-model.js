@@ -122,6 +122,13 @@ export function resolveFieldEvidence(sample, id) {
   return layout?.page === evidence.page && layout.text.includes(evidence.quote) ? evidence : null;
 }
 
+export function readFieldEdits(values, fields) {
+  if (!values || typeof values !== 'object' || Array.isArray(values)) return new Map();
+  return new Map(fields
+    .filter(({ id }) => Object.hasOwn(values, id) && typeof values[id] === 'string')
+    .map(({ id }) => [id, values[id]]));
+}
+
 export function buildReviewSummary(sample, decisions, previouslyViewed, copy = defaultCopy) {
   const stats = counts(sample.findings);
   const lines = [

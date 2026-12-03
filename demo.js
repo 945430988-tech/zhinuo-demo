@@ -3,8 +3,8 @@ import {
   readReviewed, readDecisions, reviewOutcomes, needsReviewNote, maxNoteLength, reviewError,
   nextUndecided, buildReviewSummary,
   evaluationMetrics, resolveCaseEvidence,
-  translate, isIllustrative, resolveFieldEvidence,
-} from './demo-model.js?v=11';
+  translate, isIllustrative, resolveFieldEvidence, readFieldEdits,
+} from './demo-model.js?v=12';
 const $=s=>document.querySelector(s),app=$('#app');
 const isEnglish = new URLSearchParams(location.search).get('lang') === 'en';
 let english;
@@ -52,7 +52,7 @@ const icons={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',file:'
 const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]||icons.file}"/></svg>`;
 const legacyStorageKey = 'zhinuo-demo.reviewed.v1';
 const storageKey = 'zhinuo-demo.decisions.v1';
-const fieldStorageKey = 'zhinuo-demo.field-checks.v1';
+const fieldStorageKey = 'zhinuo-demo.field-edits.v1';
 const caseAnchors = new Map([
   ['case', 'bs007-case'], ['missed', 'bs005-case'], ['dedup', 'bs010-case'], ['payment', 'bs005-payment-case'],
 ]);
@@ -77,7 +77,7 @@ let activeEvidence = null;
 let caseEvidence = null;
 let reviewStep = 'fields';
 let activeField = null;
-let checkedFields = new Set();
+let fieldEdits = new Map();
 let relatedLayout = null;
 let filter = 'all';
 let query = '';
@@ -501,7 +501,7 @@ async function loadSample(id, play, updateUrl = true, layoutId = null) {
   caseEvidence = evidence;
   reviewStep = caseEvidence || !data.fields?.length ? 'risks' : 'fields';
   activeField = null;
-  checkedFields = readReviewed(readStorage(fieldStorageKey)[id], data.fields ?? []);
+  fieldEdits = readFieldEdits(readStorage(fieldStorageKey)[id], data.fields ?? []);
   decisions = readDecisions(readStorage(storageKey)[id], data.findings);
   for (const [findingId, record] of sessionDecisions.get(id) ?? []) decisions.set(findingId, record);
   previouslyViewed = readReviewed(readStorage(legacyStorageKey)[id], data.findings);
@@ -653,26 +653,35 @@ function showResults() {
   $('#main').focus({ preventScroll: true });
 }
 
+function initialFieldValue(field) {
+  return (isEnglish ? field.valueEn ?? field.value : field.value) ?? '';
+}
+
 function renderFieldPanel() {
   const description = isIllustrative(data) ? '预置字段来自虚构英文样本。' : '字段根据保存结果及脱敏原文整理。';
   return `<section class="findings-pane fields-pane" id="fields-pane" aria-labelledby="fields-heading">
     <div class="pane-heading">
       <h2 id="fields-heading" tabindex="-1">${t('合同信息')}</h2>
-      <span id="field-check-count" role="status">${fieldCheckCount()}</span>
+      <span id="field-edit-status" role="status"></span>
     </div>
-    <p class="field-intro">${t(description)} ${t('点击页码核对原文。')}</p>
+    <p class="field-intro">${t(description)} ${t('离开输入框时自动保存，点击页码查看原文。')}</p>
     <dl class="field-list">${data.fields.map(field => {
       const evidence = resolveFieldEvidence(data, field.id);
       const label = t(field.label);
-      const value = (isEnglish ? field.valueEn ?? field.value : field.value) ?? t('未填写');
+      const inputId = 'field-value-' + field.id;
+      const value = fieldEdits.get(field.id) ?? initialFieldValue(field);
       return `<div class="extracted-field">
-        <dt>${h(label)}</dt>
-        <dd>${h(value)}${field.note ? `<span class="field-note">${h(t(field.note))}</span>` : ''}</dd>
+        <dt><label for="${h(inputId)}">${h(label)}</label></dt>
+        <dd><textarea id="${h(inputId)}" class="field-value" data-field-value="${h(field.id)}"
+          rows="${value.length > 32 ? 2 : 1}" placeholder="${h(t('输入合同信息'))}"
+          ${field.note ? `aria-describedby="${h(inputId)}-note"` : ''}>
+${h(value)}</textarea>
+          ${field.note ? `<span class="field-note" id="${h(inputId)}-note">${h(t(field.note))}</span>` : ''}</dd>
         <dd class="field-actions">
           ${evidence ? `<button class="text-button field-source" data-field-source="${h(field.id)}" aria-pressed="false"
             aria-label="${h(t('定位 {label} 原文 · 第 {page} 页', { label, page: evidence.page }))}">${icon('link')} ${t('第 {page} 页', evidence)}</button>` : ''}
-          <label class="field-check"><input type="checkbox" data-field-check="${h(field.id)}"
-            aria-label="${h(t('标记已核对：{label}', { label }))}"${checkedFields.has(field.id) ? ' checked' : ''}> ${t('已核对')}</label>
+          <button class="text-button field-restore" data-field-restore="${h(field.id)}"
+            aria-label="${h(t('恢复 {label} 的初始值', { label }))}"${fieldEdits.has(field.id) ? '' : ' hidden'}>${t('恢复初始值')}</button>
         </dd>
       </div>`;
     }).join('')}</dl>
@@ -680,8 +689,23 @@ function renderFieldPanel() {
   </section>`;
 }
 
-function fieldCheckCount() {
-  return t('已核对 {n} / {total}', { n: checkedFields.size, total: data.fields.length });
+function saveFieldValue(input) {
+  const id = input.dataset.fieldValue;
+  const field = data.fields.find(item => item.id === id);
+  const store = readStorage(fieldStorageKey);
+  const latest = readFieldEdits(store[data.id], data.fields);
+  if (input.value === initialFieldValue(field)) latest.delete(id);
+  else latest.set(id, input.value);
+  fieldEdits = latest;
+  input.closest('.extracted-field').querySelector('[data-field-restore]').hidden = !latest.has(id);
+  const status = $('#field-edit-status');
+  try {
+    store[data.id] = Object.fromEntries(latest);
+    localStorage.setItem(fieldStorageKey, JSON.stringify(store));
+    status.textContent = t('已保存到浏览器');
+  } catch {
+    status.textContent = t('字段修改未能保存');
+  }
 }
 
 function currentSource() {
@@ -1053,6 +1077,12 @@ app.addEventListener('click', event => {
   if (action.start) return loadSample(action.start, true);
   if (action.step) return goToReviewStep(action.step);
   if (action.fieldSource) return openFieldSource(action.fieldSource);
+  if (action.fieldRestore) {
+    const input = document.getElementById('field-value-' + action.fieldRestore);
+    input.value = initialFieldValue(data.fields.find(field => field.id === action.fieldRestore));
+    saveFieldValue(input);
+    return input.focus();
+  }
   if (action.pane) {
     showPane(action.pane);
     if (action.pane === 'findings' && reviewStep === 'risks') revealFinding();
@@ -1106,21 +1136,7 @@ app.addEventListener('click', event => {
 });
 
 app.addEventListener('change', event => {
-  const id = event.target.dataset.fieldCheck;
-  if (!id) return;
-  const store = readStorage(fieldStorageKey);
-  const latest = readReviewed(store[data.id], data.fields);
-  if (event.target.checked) latest.add(id);
-  else latest.delete(id);
-  try {
-    store[data.id] = [...latest];
-    localStorage.setItem(fieldStorageKey, JSON.stringify(store));
-    checkedFields = latest;
-    $('#field-check-count').textContent = fieldCheckCount();
-  } catch {
-    event.target.checked = checkedFields.has(id);
-    toast(t('浏览器未能保存字段核对状态。'));
-  }
+  if (event.target.dataset.fieldValue) saveFieldValue(event.target);
 });
 
 app.addEventListener('input', event => {
@@ -1161,7 +1177,7 @@ document.addEventListener('drop', event => event.preventDefault());
 try {
   document.documentElement.lang = isEnglish ? 'en' : 'zh-CN';
   if (isEnglish) {
-    const translation = await fetch('./demo-data/en.json?v=11');
+    const translation = await fetch('./demo-data/en.json?v=12');
     if (!translation.ok) throw new Error('English copy unavailable');
     english = await translation.json();
     $('.skip-link').textContent = t('跳至主要内容');

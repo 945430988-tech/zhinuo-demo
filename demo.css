@@ -694,7 +694,7 @@ html[lang=en] .result-heading {
 .fields-pane .pane-heading {
   flex-shrink: 0;
 }
-#field-check-count {
+#field-edit-status {
   color: #64738a;
   font-size: 12px;
 }
@@ -751,17 +751,29 @@ html[lang=en] .result-heading {
 .field-source[aria-pressed=true] {
   background: #edf2ff;
 }
-.field-check {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-  color: #56647a;
-  font-size: 12px;
-  cursor: pointer;
+.field-value {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid #d7e0ee;
+  border-radius: 5px;
+  color: #27344b;
+  background: #fff;
+  font: inherit;
+  resize: vertical;
 }
-.field-check input {
-  margin: 0;
-  accent-color: var(--blue);
+.field-value:focus {
+  border-color: var(--blue);
+  outline: 2px solid #dce6ff;
+  outline-offset: 1px;
+}
+.field-restore.text-button {
+  padding: 3px 6px;
+  font-size: 12px;
+}
+.field-restore[hidden] {
+  display: none;
 }
 .fields-footer {
   flex-shrink: 0;

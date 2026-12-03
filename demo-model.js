@@ -129,6 +129,41 @@ export function readFieldEdits(values, fields) {
     .map(({ id }) => [id, values[id]]));
 }
 
+function numericField(value, currency) {
+  const text = value.trim().normalize('NFKC');
+  const match = text.match(/^(CNY|RMB|USD|人民币|¥|\$)?\s*(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)\s*(%|元)?$/i);
+  if (!match) return null;
+  const [, prefix, digits, suffix] = match;
+  const units = prefix?.toUpperCase() ?? suffix;
+  if (currency === '%') {
+    if (prefix || suffix === '元') return null;
+  } else {
+    const actualCurrency = ({ RMB: 'CNY', '人民币': 'CNY', '¥': 'CNY', '元': 'CNY', '$': 'USD' })[units] ?? units;
+    if (suffix === '%' || (actualCurrency && actualCurrency !== currency) || (suffix === '元' && currency !== 'CNY')) return null;
+  }
+  const amount = Number(digits.replaceAll(',', ''));
+  return Number.isFinite(amount) ? amount : null;
+}
+
+export function checkEditedFields(sample, edits) {
+  const directText = new Set(['name', 'buyer', 'seller', 'order', 'number']);
+  return (sample.fields ?? []).filter(field => edits.has(field.id)).map(field => {
+    const value = edits.get(field.id);
+    const evidence = resolveFieldEvidence(sample, field.id);
+    const currency = field.id === 'tax' ? '%' : field.value?.match(/^(CNY|USD)\s/)?.[1];
+    let status = 'review';
+    if (evidence && currency) {
+      const amount = numericField(value, currency);
+      if (amount !== null) status = amount === numericField(field.value, currency) ? 'match' : 'difference';
+    } else if (evidence && directText.has(field.id)) {
+      const normalize = text => (text ?? '').normalize('NFKC').trim();
+      const original = [field.value, field.valueEn ?? field.value].map(normalize);
+      status = original.includes(normalize(value)) ? 'match' : 'difference';
+    }
+    return { field, value, evidence, status };
+  });
+}
+
 export function buildReviewSummary(sample, decisions, previouslyViewed, copy = defaultCopy) {
   const stats = counts(sample.findings);
   const lines = [

@@ -784,6 +784,51 @@ html[lang=en] .result-heading {
   width: 100%;
   justify-content: center;
 }
+.field-recheck {
+  margin: 8px 0 14px;
+  padding: 13px 14px;
+  border: 1px solid #dce5f7;
+  border-radius: 7px;
+  background: #f7f9ff;
+  color: #3d4c66;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.field-recheck h3 {
+  margin: 0 0 5px;
+  font-size: 14px;
+}
+.field-recheck p {
+  margin: 0;
+}
+.field-recheck ul {
+  margin: 9px 0;
+  padding: 0;
+  list-style: none;
+}
+.field-recheck li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+  padding: 7px 0;
+  border-top: 1px solid #e4eaf5;
+}
+.field-recheck li span {
+  overflow-wrap: anywhere;
+}
+.field-recheck li small {
+  grid-column: 1;
+  color: #4f607e;
+  font-size: 11px;
+}
+.field-recheck li button {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 11px;
+}
+.historical-risk-label {
+  font-weight: 600;
+}
 
 @media (max-width: 720px) {
   .review-steps {

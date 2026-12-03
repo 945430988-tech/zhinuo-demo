@@ -3,8 +3,8 @@ import {
   readReviewed, readDecisions, reviewOutcomes, needsReviewNote, maxNoteLength, reviewError,
   nextUndecided, buildReviewSummary,
   evaluationMetrics, resolveCaseEvidence,
-  translate, isIllustrative, resolveFieldEvidence, readFieldEdits,
-} from './demo-model.js?v=12';
+  translate, isIllustrative, resolveFieldEvidence, readFieldEdits, checkEditedFields,
+} from './demo-model.js?v=13';
 const $=s=>document.querySelector(s),app=$('#app');
 const isEnglish = new URLSearchParams(location.search).get('lang') === 'en';
 let english;
@@ -685,7 +685,7 @@ ${h(value)}</textarea>
         </dd>
       </div>`;
     }).join('')}</dl>
-    <div class="fields-footer"><button class="primary" data-step="risks">${t('继续查看风险')} ${icon('arrow')}</button></div>
+    <div class="fields-footer"><button class="primary" data-step="risks"><span>${nextReviewLabel()}</span> ${icon('arrow')}</button></div>
   </section>`;
 }
 
@@ -698,6 +698,7 @@ function saveFieldValue(input) {
   else latest.set(id, input.value);
   fieldEdits = latest;
   input.closest('.extracted-field').querySelector('[data-field-restore]').hidden = !latest.has(id);
+  $('.fields-footer button span').textContent = nextReviewLabel();
   const status = $('#field-edit-status');
   try {
     store[data.id] = Object.fromEntries(latest);
@@ -706,6 +707,10 @@ function saveFieldValue(input) {
   } catch {
     status.textContent = t('字段修改未能保存');
   }
+}
+
+function nextReviewLabel() {
+  return t(fieldEdits.size ? '核验修订值并查看风险' : '继续查看风险');
 }
 
 function currentSource() {
@@ -733,6 +738,7 @@ function goToReviewStep(step) {
   showPane('findings', false);
   const evidence = currentSource();
   page = evidence?.page ?? 1;
+  if (step === 'risks') renderFindings();
   renderDocument({ focusLayout: evidence?.layout, resetScroll: true });
   $(step === 'fields' ? '#fields-heading' : '#findings-heading').focus({ preventScroll: true });
 }
@@ -741,6 +747,8 @@ function openFieldSource(id) {
   const evidence = resolveFieldEvidence(data, id);
   if (!evidence) return;
   activeField = id;
+  reviewStep = 'fields';
+  updateReviewStep();
   page = evidence.page;
   showPane('document');
   document.querySelectorAll('[data-field-source]').forEach(button => {
@@ -831,6 +839,23 @@ function findingDetail(finding) {
   </div>`;
 }
 
+function renderLocalRecheck() {
+  const checks = checkEditedFields(data, fieldEdits);
+  if (!checks.length) return '';
+  const verdicts = { match: '与原文摘录一致', difference: '与原文摘录有差异，待复核', review: '需结合原文重新审查' };
+  return `<section class="field-recheck" aria-labelledby="field-recheck-heading">
+    <h3 id="field-recheck-heading">${t('本轮字段复核')}</h3>
+    <p>${t('已按修改值核对可直接比较的字段。语义风险需要重新审核合同。')}</p>
+    <ul>${checks.map(({ field, value, evidence, status }) => `<li>
+      <strong>${h(t(field.label))}</strong><span>${h(value || t('已清空'))}</span>
+      <small>${t(verdicts[status])}</small>
+      ${evidence ? `<button class="text-button" data-field-source="${h(field.id)}"
+        aria-label="${h(t('定位 {label} 原文 · 第 {page} 页', { label: t(field.label), page: evidence.page }))}">${t('第 {page} 页', evidence)}</button>` : ''}
+    </li>`).join('')}</ul>
+    <p class="historical-risk-label">${t('下方为样本原有风险结果')}</p>
+  </section>`;
+}
+
 function renderFindings(visible = filteredFindings()) {
   $('#finding-list').innerHTML = visible.length ? visible.map(finding => {
     const expanded = finding.id === selected;
@@ -848,6 +873,7 @@ function renderFindings(visible = filteredFindings()) {
     <h3>${outcomeFilter === 'undecided' && decisions.size === data.findings.length ? t("全部发现已给出结论") : t("没有匹配的审核发现")}</h3>
     <button class="secondary" data-action="clear-filters">${t("查看全部")}</button>
   </div>`;
+  $('#finding-list').insertAdjacentHTML('afterbegin', renderLocalRecheck());
   $('#confirmation-count').textContent = t('已判定 {n} / {total}', { n: decisions.size, total: data.findings.length });
   $('#visible-count').textContent = t('显示 {count} 项', { count: visible.length });
   $('#findings-controls').hidden = Boolean(relatedLayout);
@@ -1177,7 +1203,7 @@ document.addEventListener('drop', event => event.preventDefault());
 try {
   document.documentElement.lang = isEnglish ? 'en' : 'zh-CN';
   if (isEnglish) {
-    const translation = await fetch('./demo-data/en.json?v=12');
+    const translation = await fetch('./demo-data/en.json?v=13');
     if (!translation.ok) throw new Error('English copy unavailable');
     english = await translation.json();
     $('.skip-link').textContent = t('跳至主要内容');

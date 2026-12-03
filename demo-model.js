@@ -22,24 +22,20 @@ export function uploadMessage(file){
 
 export const reviewOutcomes = Object.freeze({
   accepted: {
-    label: '接受现状',
-    option: '接受现状 · 已核实，按当前版本继续',
-    noteHint: '可以记录接受现状的原因。',
+    label: '风险接受',
+    noteHint: '确认风险成立，接受现有条款。可记录接受理由。',
   },
   revise: {
-    label: '要求修改',
-    option: '要求修改 · 已核实，需要改合同',
-    noteHint: '可以写明要改的条款和期望改法。',
+    label: '要求修订',
+    noteHint: '确认该事项需要调整。可记录拟修订条款及具体意见。',
   },
   evidence: {
-    label: '待补证',
-    option: '待补证 · 资料不足，暂缓判断',
-    noteHint: '请写明还需补充哪项原文或附件。',
+    label: '待补充证据',
+    noteHint: '现有证据不足以作出结论。请列明需补充的文件或原文。',
   },
   inapplicable: {
-    label: '核实后排除',
-    option: '核实后排除 · 误报或规则不适用',
-    noteHint: '请写明排除依据，例如合同已约定，或该规则的触发条件不成立。',
+    label: '不予采纳',
+    noteHint: '经核验，该审查发现不成立或所引规则不适用。请写明依据。',
   },
 });
 

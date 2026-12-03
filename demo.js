@@ -4,7 +4,7 @@ import {
   nextUndecided, buildReviewSummary,
   evaluationMetrics, resolveCaseEvidence,
   translate, isIllustrative, resolveFieldEvidence, readFieldEdits, checkEditedFields, fieldReviewSnapshot,
-} from './demo-model.js?v=15';
+} from './demo-model.js?v=16';
 const $=s=>document.querySelector(s),app=$('#app');
 const isEnglish = new URLSearchParams(location.search).get('lang') === 'en';
 let english;
@@ -823,7 +823,7 @@ function reviewState(id) {
 }
 
 function reviewNoteHint(outcome) {
-  return t(reviewOutcomes[outcome]?.noteHint ?? '先对照原文，再选择处理结论。');
+  return t(reviewOutcomes[outcome]?.noteHint ?? '请核验原文及审查依据后作出处理结论。');
 }
 
 function reviewForm(id) {
@@ -834,7 +834,7 @@ function reviewForm(id) {
     <div class="review-field"><label for="review-outcome">${t("处理结论")}</label>
       <select id="review-outcome" name="outcome" required>
         <option value="">${t("选择结论")}</option>
-        ${Object.entries(reviewOutcomes).map(([value, { option }]) => `<option value="${value}"${value === outcome ? ' selected' : ''}>${t(option)}</option>`).join('')}
+        ${Object.entries(reviewOutcomes).map(([value, { label }]) => `<option value="${value}"${value === outcome ? ' selected' : ''}>${t(label)}</option>`).join('')}
       </select>
     </div>
     <div class="review-field"><label for="review-note">${t("审阅备注")}</label>
@@ -1246,7 +1246,7 @@ document.addEventListener('drop', event => event.preventDefault());
 try {
   document.documentElement.lang = isEnglish ? 'en' : 'zh-CN';
   if (isEnglish) {
-    const translation = await fetch('./demo-data/en.json?v=15');
+    const translation = await fetch('./demo-data/en.json?v=16');
     if (!translation.ok) throw new Error('English copy unavailable');
     english = await translation.json();
     $('.skip-link').textContent = t('跳至主要内容');

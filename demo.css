@@ -688,6 +688,15 @@ html[lang=en] .result-heading {
   background: #edf2ff;
   color: var(--blue);
 }
+.review-steps button:disabled {
+  background: transparent;
+  color: #8792a4;
+  cursor: default;
+}
+.document-footer[hidden],
+.result-actions [hidden] {
+  display: none;
+}
 .review-workspace > .findings-pane[hidden] {
   display: none;
 }
@@ -783,6 +792,11 @@ html[lang=en] .result-heading {
 .fields-footer .primary {
   width: 100%;
   justify-content: center;
+}
+#field-confirmation-status {
+  margin: 0 0 8px;
+  color: #5b687e;
+  font-size: 12px;
 }
 .field-recheck {
   margin: 8px 0 14px;

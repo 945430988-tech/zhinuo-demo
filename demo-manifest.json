@@ -6,22 +6,22 @@
     {
       "path": "index.html",
       "bytes": 455,
-      "sha256": "9e80b1d6304d26a5037f1f6089094c2f5c7368fcc127a28aeafd78cd59fd9bb4"
+      "sha256": "bc12c89bf49db4ff5861365ac381a9db2fa3c1878e8284f2ce83f1b77207afe7"
     },
     {
       "path": "demo.css",
-      "bytes": 38697,
-      "sha256": "155f3e2a002cc948994b70320b9e514827ac29470e9ccdfb3a314f668a5e8627"
+      "bytes": 38954,
+      "sha256": "3f6dc7dd77e3fc2314e0f123d49fb40fe1804d165411bae46b20e6aac65adfdf"
     },
     {
       "path": "demo.js",
-      "bytes": 57685,
-      "sha256": "35afffa6ffa44d70d0637e753e373a1ee2ba0147cdd46f361d504bce2558b1e0"
+      "bytes": 59139,
+      "sha256": "df61acb7885b6bc6799f24298bcea8b9810e20d1cedecd99ee4bea1cdeece501"
     },
     {
       "path": "demo-model.js",
-      "bytes": 9623,
-      "sha256": "fe72c13c3f81981dc60ca543cc5595291c94750e576227ca618247b54abf6a2b"
+      "bytes": 9810,
+      "sha256": "f220cf512eac0afb43154a192c3b4329b900de37d92a3a2c7b04939acc43e7c4"
     },
     {
       "path": "demo-data/catalog.json",
@@ -45,8 +45,8 @@
     },
     {
       "path": "demo-data/en.json",
-      "bytes": 52122,
-      "sha256": "4b7a289fdff44287523cd79e2286b355ea2e88a3c6c65a5ca26fa1231da1367c"
+      "bytes": 53085,
+      "sha256": "df5dc9be2dfa2dcece59afa56daa06789cc43313a4a1a8155bbfc83487b628e2"
     },
     {
       "path": "demo-data/en001.json",

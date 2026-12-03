@@ -3,8 +3,8 @@ import {
   readReviewed, readDecisions, reviewOutcomes, needsReviewNote, maxNoteLength, reviewError,
   nextUndecided, buildReviewSummary,
   evaluationMetrics, resolveCaseEvidence,
-  translate, isIllustrative, resolveFieldEvidence, readFieldEdits, checkEditedFields,
-} from './demo-model.js?v=13';
+  translate, isIllustrative, resolveFieldEvidence, readFieldEdits, checkEditedFields, fieldReviewSnapshot,
+} from './demo-model.js?v=14';
 const $=s=>document.querySelector(s),app=$('#app');
 const isEnglish = new URLSearchParams(location.search).get('lang') === 'en';
 let english;
@@ -53,16 +53,16 @@ const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" fill="no
 const legacyStorageKey = 'zhinuo-demo.reviewed.v1';
 const storageKey = 'zhinuo-demo.decisions.v1';
 const fieldStorageKey = 'zhinuo-demo.field-edits.v1';
+const fieldReviewStorageKey = 'zhinuo-demo.field-confirmations.v1';
 const caseAnchors = new Map([
   ['case', 'bs007-case'], ['missed', 'bs005-case'], ['dedup', 'bs010-case'], ['payment', 'bs005-payment-case'],
 ]);
 const mobileScreen = matchMedia('(max-width: 720px)');
 const stages = [
   ['读取脱敏合同', '载入保存的原文与页码'],
-  ['整理字段与条款', '展示字段抽取与 17 类条款分类流程'],
-  ['关联审查依据', '读取风险对应的原文证据'],
-  ['整理审核结果', '区分重大、一般、待复核与建议'],
-  ['打开审阅工作台', '核对字段，再审阅风险'],
+  ['载入提取字段', '读取合同主体、金额等已保存字段'],
+  ['关联字段原文', '准备字段的页码和原文定位'],
+  ['等待人工确认', '专员核对原文后进入风险审阅'],
 ];
 const categories = [
   ['major', '重大风险', '重大'], ['general', '一般风险', '一般'],
@@ -78,6 +78,8 @@ let caseEvidence = null;
 let reviewStep = 'fields';
 let activeField = null;
 let fieldEdits = new Map();
+let fieldConfirmation = null;
+let historicalReview = false;
 let relatedLayout = null;
 let filter = 'all';
 let query = '';
@@ -499,9 +501,12 @@ async function loadSample(id, play, updateUrl = true, layoutId = null) {
 
   data = localizedSample(loaded);
   caseEvidence = evidence;
+  historicalReview = Boolean(caseEvidence);
   reviewStep = caseEvidence || !data.fields?.length ? 'risks' : 'fields';
   activeField = null;
   fieldEdits = readFieldEdits(readStorage(fieldStorageKey)[id], data.fields ?? []);
+  const confirmation = readStorage(fieldReviewStorageKey)[id];
+  fieldConfirmation = typeof confirmation === 'string' ? confirmation : null;
   decisions = readDecisions(readStorage(storageKey)[id], data.findings);
   for (const [findingId, record] of sessionDecisions.get(id) ?? []) decisions.set(findingId, record);
   previouslyViewed = readReviewed(readStorage(legacyStorageKey)[id], data.findings);
@@ -542,8 +547,8 @@ function renderProgress() {
       <span id="stage-count" role="status"></span>
     </div>
     <ol class="stages"></ol>
-    <p class="progress-disclaimer">${t("播放审核步骤并读取已有结果。")}</p>
-    <button class="secondary" data-action="skip">${t("直接查看结果")} ${icon('arrow')}</button>
+    <p class="progress-disclaimer">${t("此处演示字段准备流程。")}</p>
+    <button class="secondary" data-action="skip">${t("直接核对字段")} ${icon('arrow')}</button>
   </section>`);
   updateProgress();
 }
@@ -664,7 +669,7 @@ function renderFieldPanel() {
       <h2 id="fields-heading" tabindex="-1">${t('合同信息')}</h2>
       <span id="field-edit-status" role="status"></span>
     </div>
-    <p class="field-intro">${t(description)} ${t('离开输入框时自动保存，点击页码查看原文。')}</p>
+    <p class="field-intro">${t(description)} ${t('逐项对照合同原文，有误就修改，核对完成后统一确认。')}</p>
     <dl class="field-list">${data.fields.map(field => {
       const evidence = resolveFieldEvidence(data, field.id);
       const label = t(field.label);
@@ -685,7 +690,10 @@ ${h(value)}</textarea>
         </dd>
       </div>`;
     }).join('')}</dl>
-    <div class="fields-footer"><button class="primary" data-step="risks"><span>${nextReviewLabel()}</span> ${icon('arrow')}</button></div>
+    <div class="fields-footer">
+      <p id="field-confirmation-status" role="status"></p>
+      <button class="primary" data-action="confirm-fields">${t('确认字段并查看风险')} ${icon('arrow')}</button>
+    </div>
   </section>`;
 }
 
@@ -698,7 +706,7 @@ function saveFieldValue(input) {
   else latest.set(id, input.value);
   fieldEdits = latest;
   input.closest('.extracted-field').querySelector('[data-field-restore]').hidden = !latest.has(id);
-  $('.fields-footer button span').textContent = nextReviewLabel();
+  updateReviewStep();
   const status = $('#field-edit-status');
   try {
     store[data.id] = Object.fromEntries(latest);
@@ -709,8 +717,24 @@ function saveFieldValue(input) {
   }
 }
 
-function nextReviewLabel() {
-  return t(fieldEdits.size ? '核验修订值并查看风险' : '继续查看风险');
+function fieldsAreConfirmed() {
+  return fieldConfirmation === fieldReviewSnapshot(data.fields ?? [], fieldEdits);
+}
+
+function canViewRisks() {
+  return historicalReview || !data.fields?.length || fieldsAreConfirmed();
+}
+
+function confirmFields() {
+  fieldConfirmation = fieldReviewSnapshot(data.fields, fieldEdits);
+  try {
+    const confirmations = readStorage(fieldReviewStorageKey);
+    confirmations[data.id] = fieldConfirmation;
+    localStorage.setItem(fieldReviewStorageKey, JSON.stringify(confirmations));
+  } catch {
+    toast(t('字段确认只在本次页面有效。'));
+  }
+  goToReviewStep('risks');
 }
 
 function currentSource() {
@@ -726,12 +750,20 @@ function updateReviewStep() {
   const mobile = $('.mobile-switch [data-pane="findings"]');
   mobile.textContent = t(showingFields ? '合同信息' : '审核发现');
   mobile.setAttribute('aria-controls', showingFields ? 'fields-pane' : 'findings-pane');
+  const status = $('#field-confirmation-status');
+  if (status) status.textContent = t(fieldsAreConfirmed() ? '已人工确认' : '待人工核对');
+  $('.document-footer').hidden = showingFields;
+  const ready = canViewRisks();
+  $('[data-action="export"]').hidden = !ready;
   document.querySelectorAll('.review-steps [data-step]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.step === reviewStep));
+    button.disabled = button.dataset.step === 'risks' && !ready;
   });
 }
 
 function goToReviewStep(step) {
+  if (step === 'risks' && !canViewRisks()) return;
+  if (step === 'fields') historicalReview = false;
   clearCaseEvidence();
   reviewStep = step;
   updateReviewStep();
@@ -748,6 +780,8 @@ function openFieldSource(id) {
   if (!evidence) return;
   activeField = id;
   reviewStep = 'fields';
+  historicalReview = false;
+  clearCaseEvidence();
   updateReviewStep();
   page = evidence.page;
   showPane('document');
@@ -911,7 +945,8 @@ function renderDocument({ focusLayout, resetScroll = false } = {}) {
   pane.innerHTML = `<div class="paper"><header class="paper-header">
     <span>${t(isIllustrative(data) ? "合同原文 / 虚构样本" : "合同原文 / 脱敏副本")}</span><span>${String(page).padStart(2, '0')}</span></header>
     ${rows.map(layout => {
-      const count = data.findings.filter(item => item.evidence.some(evidence => evidence.layout === layout.id)).length;
+      const count = reviewStep === 'risks' ?
+        data.findings.filter(item => item.evidence.some(evidence => evidence.layout === layout.id)).length : 0;
       const active = source?.layout === layout.id;
       const quotes = finding?.evidence.filter(evidence => evidence.layout === layout.id && evidence.exact)
         .map(evidence => evidence.quote) ?? [];
@@ -987,6 +1022,7 @@ function openEvidence(index) {
 }
 
 function openRelated(layout) {
+  if (!canViewRisks()) return;
   clearCaseEvidence();
   reviewStep = 'risks';
   updateReviewStep();
@@ -1131,7 +1167,8 @@ app.addEventListener('click', event => {
     case 'about': return $('#about-dialog').showModal();
     case 'close-dialog': return $('#about-dialog').close();
     case 'skip': return showResults();
-    case 'export': return exportSummary();
+    case 'confirm-fields': return confirmFields();
+    case 'export': return canViewRisks() ? exportSummary() : undefined;
     case 'clear-file':
       $('#file-input').value = '';
       $('#upload-status').replaceChildren();
@@ -1203,7 +1240,7 @@ document.addEventListener('drop', event => event.preventDefault());
 try {
   document.documentElement.lang = isEnglish ? 'en' : 'zh-CN';
   if (isEnglish) {
-    const translation = await fetch('./demo-data/en.json?v=13');
+    const translation = await fetch('./demo-data/en.json?v=14');
     if (!translation.ok) throw new Error('English copy unavailable');
     english = await translation.json();
     $('.skip-link').textContent = t('跳至主要内容');

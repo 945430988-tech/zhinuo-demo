@@ -129,6 +129,10 @@ export function readFieldEdits(values, fields) {
     .map(({ id }) => [id, values[id]]));
 }
 
+export function fieldReviewSnapshot(fields, edits) {
+  return JSON.stringify(fields.map(field => [field.id, field.evidence, edits.has(field.id) ? edits.get(field.id) : field.value]));
+}
+
 function numericField(value, currency) {
   const text = value.trim().normalize('NFKC');
   const match = text.match(/^(CNY|RMB|USD|人民币|¥|\$)?\s*(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)\s*(%|元)?$/i);
